@@ -19,7 +19,13 @@ import {
   Spinner,
   Input,
 } from "@material-tailwind/react";
-import Link from "next/link";
+import {
+  followerColumns,
+  formatToLocaleString,
+  sizeFollowerColumns,
+  onFollowerGridKeyDown,
+} from "./FollowerColumns";
+import styles from "./FollowerLists.module.css";
 import SearchIcon from "@mui/icons-material/Search";
 import type { GridReadyEvent } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
@@ -117,6 +123,45 @@ export default function AppContainer({
     [nowAllFollowers, newAllFollowers, oldAllFollowers, tabsId]
   );
 
+  // A software keyboard may resize only the visual viewport. Recheck
+  // after layout without scrolling when the focused field already fits.
+  useEffect(() => {
+    let frame = 0;
+    const viewport = window.visualViewport;
+    const revealSearch = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const input = document.activeElement;
+        if (
+          !(input instanceof HTMLInputElement) ||
+          !data.some(({ searchId }) => input.id === searchId)
+        ) return;
+        const bounds = input.getBoundingClientRect();
+        const top = Math.max(
+          viewport?.offsetTop ?? 0,
+          parseFloat(getComputedStyle(input).scrollMarginTop)
+        );
+        const bottom =
+          (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 12;
+        if (bounds.top < top || bounds.bottom > bottom) {
+          window.scrollBy({
+            top: (bounds.top + bounds.bottom - top - bottom) / 2,
+            behavior: "instant",
+          });
+        }
+      });
+    };
+    document.addEventListener("focusin", revealSearch);
+    window.addEventListener("resize", revealSearch);
+    viewport?.addEventListener("resize", revealSearch);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("focusin", revealSearch);
+      window.removeEventListener("resize", revealSearch);
+      viewport?.removeEventListener("resize", revealSearch);
+    };
+  }, [data]);
+
   const onTabKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLLIElement>, index: number) => {
       let nextIndex: number | null = null;
@@ -178,16 +223,6 @@ export default function AppContainer({
     return CustomLoadingCellRenderer;
   }, []);
 
-  const onFirstDataRendered = useCallback((params: any) => {
-    debugLogger("onFirstDataRendered");
-    params.api.sizeColumnsToFit();
-  }, []);
-
-  const onGridSizeChanged = useCallback((params: any) => {
-    debugLogger("onGridSizeChanged");
-    params.api.sizeColumnsToFit();
-  }, []);
-
   const onGridReady = useCallback((params: GridReadyEvent, label: string) => {
     params.api.setGridAriaProperty("label", `${label} grid`);
   }, []);
@@ -219,17 +254,6 @@ export default function AppContainer({
     }
   }, [commitCurrentSnapshot]);
 
-  function formatToLocaleString(date: Date): string {
-    return date.toLocaleString(undefined, {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-  }
-
   function formatStoredDate(value: string): string {
     // Legacy releases stored an already-localized string. Re-parsing values
     // such as 06/09/2026 would swap month/day in another locale, so only the
@@ -248,7 +272,7 @@ export default function AppContainer({
     : checkStatus ?? "Follower lists updated.";
 
   return (
-    <div className="mt-5">
+    <div className={classNames("mt-5", styles.lists)}>
       <RefreshListsButton
         onRefresh={refreshLists}
         isRefreshing={isRefreshing}
@@ -312,7 +336,9 @@ export default function AppContainer({
               onClick={() => setActiveTab(label)}
               className="text-xs sm:text-base"
             >
-              {label}
+              <span className={styles.tabLabel} data-label={label}>
+                <span>{label}</span>
+              </span>
             </Tab>
           ))}
         </TabsHeader>
@@ -334,12 +360,12 @@ export default function AppContainer({
                   "space-y-3",
                   "md:space-y-0",
                   "md:flex-row",
-                  "mb-1",
+                  "mb-3",
                   "mt-5",
                   "sm:mt-0" // header と body の間
                 )}
               >
-                <div className="follower-search w-56 mr-3">
+                <div className="follower-search w-full md:w-56 md:mr-3">
                   <Input
                     label="Search..."
                     labelProps={{ htmlFor: searchId, className: "follower-search-label" }}
@@ -354,7 +380,7 @@ export default function AppContainer({
                     }
                   />
                 </div>
-                <div className="flex items-center">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <CheckDoneButton
                     onChecked={onChecked}
                     isDisabled={
@@ -362,61 +388,27 @@ export default function AppContainer({
                     }
                   />
                   {lastCheckedAt !== null && (
-                    <span className="ml-4 dark:text-white !text-sm sm:!text-base">
+                    <span className="break-words min-w-0 dark:text-white !text-sm sm:!text-base">
                       Last checked: {formatStoredDate(lastCheckedAt)}
                     </span>
                   )}
                 </div>
               </div>
-              <div className="ag-theme-alpine follower-grid">
+              <div
+                className="ag-theme-alpine follower-grid"
+                onKeyDownCapture={onFollowerGridKeyDown}
+              >
                 <AgGridReact
                   ref={gridRef}
                   rowData={value}
-                  columnDefs={[
-                    {
-                      headerName: "Followed At",
-                      field: "followed_at",
-                      minWidth: 170,
-                      cellRenderer: (params: any) =>
-                        `${formatToLocaleString(new Date(params.value))}`,
-                      getQuickFilterText: (params: any) =>
-                        `${formatToLocaleString(new Date(params.value))}`,
-                    },
-                    {
-                      headerName: "Display Name",
-                      field: "user_name",
-                      minWidth: 150,
-                    },
-                    {
-                      headerName: "User Name",
-                      field: "user_login",
-                      minWidth: 150,
-                      cellRenderer: (params: any) => (
-                        <Link
-                          href={`https://www.twitch.tv/${params.value}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{
-                            // ブラウザデフォルトの上書きする
-                            color: "-webkit-link",
-                            textDecoration: "underline",
-                            cursor: "pointer",
-                            colorScheme: "normal",
-                          }}
-                        >
-                          {params.value}
-                        </Link>
-                      ),
-                    },
-                    { headerName: "User ID", field: "user_id", minWidth: 110 },
-                  ]}
+                  columnDefs={followerColumns}
+                  includeHiddenColumnsInQuickFilter
                   domLayout={"autoHeight"}
                   animateRows={true}
                   pagination={true}
                   paginationPageSize={DEFAULT_PAGE_SIZE}
                   paginationPageSizeSelector={PAGE_SIZE_OPTIONS}
-                  onFirstDataRendered={onFirstDataRendered}
-                  onGridSizeChanged={onGridSizeChanged}
+                  onGridSizeChanged={sizeFollowerColumns}
                   onGridReady={(params) => onGridReady(params, label)}
                   loadingOverlayComponent={loadingCellRenderer}
                   suppressDragLeaveHidesColumns={true}

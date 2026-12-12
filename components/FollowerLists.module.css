@@ -1,0 +1,154 @@
+.lists {
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.lists :global([role="tabpanel"]) {
+  padding-inline: 0;
+}
+
+/* Reserve the selected label's wrapped height even when another tab is
+   active. Font metrics and available width vary across platforms. */
+.tabLabel {
+  display: grid;
+  place-items: center;
+  overflow-wrap: anywhere;
+}
+
+.tabLabel > span,
+.tabLabel::before {
+  grid-area: 1 / 1;
+}
+
+.tabLabel::before {
+  content: attr(data-label);
+  font-weight: 700;
+  visibility: hidden;
+}
+
+/* The tab body clips overflow at both gutters. Keep the full focus frame
+   inside those edges while retaining space above the floating label. */
+.lists :global(.follower-search) > div:focus-within::after {
+  inset-inline: 0;
+}
+
+.lists button {
+  min-height: 36px;
+}
+
+.lists input,
+.follower button {
+  scroll-margin-block: calc(var(--nextra-navbar-height, 4rem) + 12px) 12px;
+}
+
+.header,
+.header label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.header {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.header select {
+  min-width: 0;
+  max-width: 10rem;
+  height: 36px;
+  padding-inline: 6px;
+  font: inherit;
+  font-weight: 500;
+  border: 1px solid var(--ag-border-color);
+  border-radius: 4px;
+  color-scheme: light;
+}
+
+.header select:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.profile {
+  color: -webkit-link;
+  color-scheme: normal;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.follower {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 4px;
+  white-space: normal;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.identity,
+.metadata {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.identity > * {
+  min-width: 0;
+  flex: 1 1 50%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.identity > bdi {
+  font-weight: 600;
+}
+
+.identity .profile {
+  min-height: 36px;
+  line-height: 36px;
+  text-align: right;
+}
+
+.follower[data-expanded="true"] .identity {
+  display: grid;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.follower[data-expanded="true"] .identity > * {
+  white-space: pre-wrap;
+  text-align: left;
+  line-height: 1.5;
+  padding-block: 6px;
+}
+
+.metadata {
+  font-size: 13px;
+}
+
+.metadata button {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.metadata button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.follower :is(button, a):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+@media (max-width: 767px) {
+  .lists input {
+    font-size: 16px;
+  }
+}
