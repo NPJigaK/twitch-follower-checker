@@ -72,6 +72,60 @@ code.text-\[\.9em\] {
   font-size: 14px;
 }
 
+.follower-grid {
+  container: follower-grid / inline-size;
+}
+
+/* AG Grid's default paging bar has a fixed height and a single row. */
+@container follower-grid (max-width: 540px) {
+  .follower-grid .ag-paging-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ag-grid-size);
+    justify-items: end;
+    height: auto;
+    padding: var(--ag-grid-size) var(--ag-cell-horizontal-padding);
+    overflow-wrap: anywhere;
+  }
+
+  .follower-grid .ag-paging-panel > * {
+    max-width: 100%;
+    margin: 0;
+  }
+
+  .follower-grid .ag-paging-page-size .ag-label {
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .follower-grid .ag-paging-page-size .ag-picker-field-wrapper {
+    flex: none;
+    min-height: 32px;
+  }
+
+  .follower-grid .ag-paging-page-summary-panel {
+    gap: calc(var(--ag-grid-size) / 2);
+  }
+
+  .follower-grid .ag-paging-description,
+  .follower-grid .ag-paging-button {
+    margin: 0;
+  }
+
+  .follower-grid .ag-paging-description {
+    min-width: 0;
+    text-align: center;
+  }
+
+  .follower-grid .ag-paging-button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+  }
+}
+
 @media screen and (max-width: 1200px) {
   .home-content .hide-medium {
     display: none;

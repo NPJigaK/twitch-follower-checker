@@ -607,7 +607,7 @@ const expectSafeRefreshTelemetryEvent = (
   expect(event).toMatchObject({
     event: REFRESH_TELEMETRY_EVENT,
     diagnostic_schema: 1,
-    app_version: "2.2.0",
+    app_version: "2.2.2",
     ...expected,
   });
   const serialized = JSON.stringify(event);

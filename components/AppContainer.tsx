@@ -41,6 +41,8 @@ const AccessibleTabPanel = TabPanel as ComponentType<AccessibleTabPanelProps>;
 
 const ISO_UTC_TIMESTAMP =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const DEFAULT_PAGE_SIZE = 15;
+const PAGE_SIZE_OPTIONS = [DEFAULT_PAGE_SIZE, 20, 50, 100];
 
 export type AppContainerProps = {
   accessToken: string;
@@ -370,7 +372,7 @@ export default function AppContainer({
                   )}
                 </div>
               </div>
-              <div className="ag-theme-alpine">
+              <div className="ag-theme-alpine follower-grid">
                 <AgGridReact
                   ref={gridRef}
                   rowData={value}
@@ -415,7 +417,8 @@ export default function AppContainer({
                   domLayout={"autoHeight"}
                   animateRows={true}
                   pagination={true}
-                  paginationPageSize={15}
+                  paginationPageSize={DEFAULT_PAGE_SIZE}
+                  paginationPageSizeSelector={PAGE_SIZE_OPTIONS}
                   onFirstDataRendered={onFirstDataRendered}
                   onGridSizeChanged={onGridSizeChanged}
                   onGridReady={(params) => onGridReady(params, label)}

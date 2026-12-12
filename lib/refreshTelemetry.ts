@@ -13,7 +13,7 @@
 
 export const REFRESH_TELEMETRY_EVENT = "follower_refresh_result" as const;
 export const REFRESH_TELEMETRY_SCHEMA = 1 as const;
-export const REFRESH_TELEMETRY_APP_VERSION = "2.2.0" as const;
+export const REFRESH_TELEMETRY_APP_VERSION = "2.2.2" as const;
 
 export const REFRESH_TELEMETRY_OUTCOMES = ["success", "failure"] as const;
 export type RefreshTelemetryOutcome =

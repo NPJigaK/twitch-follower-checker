@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -14,6 +15,10 @@ import {
   reportRefreshTelemetry,
 } from "../lib/refreshTelemetry.ts";
 import { TWITCH_DIAGNOSTIC_REASONS } from "../lib/twitchApi.ts";
+
+const { version } = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+);
 
 const payloadKeys = [
   "app_version",
@@ -64,7 +69,7 @@ test("builds a success event with only fixed, privacy-safe fields", () => {
   assert.deepEqual(payload, {
     event: "follower_refresh_result",
     diagnostic_schema: 1,
-    app_version: "2.2.0",
+    app_version: version,
     outcome: "success",
     code: "none",
     stage: "complete",
