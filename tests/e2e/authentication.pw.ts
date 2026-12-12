@@ -498,9 +498,23 @@ test("early expiry starts validation and a late success cannot undo follower inv
   api.hold = new Promise<void>((resolve) => { release = resolve; });
   await page.clock.fastForward(31_000);
   await expect.poll(() => api.checked.length).toBe(2);
+  // A refresh error and a signed-out notice can have identical copy. The
+  // first visible invalidation must not precede removing the rejected login.
+  await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    const observer = new MutationObserver(() => {
+      if (!main.textContent?.includes("session is no longer valid")) return;
+      main.dataset.loginRemoved = String(localStorage.getItem("twitchAccessToken") === null);
+      observer.disconnect();
+    });
+    observer.observe(main, { childList: true, subtree: true, characterData: true });
+  });
   api.usersStatus = 401;
   await page.getByRole("button", { name: "Refresh follower lists" }).click();
   await expect(page.getByText(/session is no longer valid/)).toBeVisible();
+  await expect(signIn(page)).toBeVisible();
+  await expect(page.getByRole("main")).toHaveAttribute("data-login-removed", "true");
+  expect(await saved(page)).toBeNull();
   release();
   await page.clock.fastForward(hour);
   await expect(signIn(page)).toBeVisible();

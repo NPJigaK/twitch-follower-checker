@@ -29,6 +29,8 @@ Every path below leaves follower baselines and check dates unchanged. Authentica
 
 ## Evidence and limits
 
+When a current follower refresh rejects the login, `useNowAllFollowers` notifies the authentication hook inside the coordinator subscription. This ends the session before the refresh error can render. Waiting for a later React effect allowed a concurrent validation timeout to replace the invalid-session notice and leave the rejected login saved. The early-expiry journey checks storage at the first invalid-session message, checks sign-out before releasing the delayed validation and confirms that the late response cannot restore the session.
+
 Run `yarn verify:dependencies`, `yarn lint`, `yarn typecheck`, `yarn test`, `yarn build`, `yarn verify:artifact` and `yarn test:e2e`. The Playwright inventory includes 196 cases across five files, with 56 per desktop engine and seven per touch project. See the pull request and its checks for the release commit's results.
 
 The sign-in journeys cover Chromium, Firefox, WebKit and four touch emulations. All OAuth, user, follower and analytics requests in these tests use fixtures or are blocked. The denial test scopes its light and dark contrast checks to the notice and resume button in the main application.

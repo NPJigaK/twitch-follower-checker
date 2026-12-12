@@ -288,7 +288,17 @@ export const useNowAllFollowers = ({
   );
 
   useEffect(() => {
-    const unsubscribe = coordinator.subscribe(setRefreshState);
+    const unsubscribe = coordinator.subscribe((next) => {
+      // The coordinator has already rejected stale generations. Invalidate
+      // this login before rendering the refresh error so an overlapping
+      // validation timeout cannot win while a React effect is still pending.
+      if (next.error?.requiresReauthentication) {
+        onAuthenticationInvalid(
+          next.error.code === "auth_invalid" ? "invalid_token" : "missing_scope"
+        );
+      }
+      setRefreshState(next);
+    });
     coordinator.activate();
     void coordinator.refresh();
 
@@ -296,19 +306,7 @@ export const useNowAllFollowers = ({
       unsubscribe();
       coordinator.deactivate();
     };
-  }, [coordinator]);
-
-  useEffect(() => {
-    const refreshProblem = refreshState.error;
-    if (!refreshProblem?.requiresReauthentication) {
-      return;
-    }
-    onAuthenticationInvalid(
-      refreshProblem.code === "auth_invalid"
-        ? "invalid_token"
-        : "missing_scope"
-    );
-  }, [onAuthenticationInvalid, refreshState.error]);
+  }, [coordinator, onAuthenticationInvalid]);
 
   const refresh = useCallback(() => coordinator.refresh(), [coordinator]);
 
