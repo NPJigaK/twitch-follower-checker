@@ -1,6 +1,6 @@
 {
   "name": "twitch-follower-checker",
-  "version": "2.2.4",
+  "version": "2.2.5",
   "private": true,
   "packageManager": "yarn@4.18.0",
   "scripts": {

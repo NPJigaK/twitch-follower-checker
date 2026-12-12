@@ -24,6 +24,17 @@ const ApplicationNavbar = ({ items }: ComponentProps<typeof Navbar>) => (
       .nextra-hamburger:not(.application-menu-toggle) {
         display: none;
       }
+      .dark .nextra-nav-container kbd {
+        color: #d1d5db;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .nextra-nav-container *,
+        .nextra-nav-container *::before,
+        .nextra-nav-container *::after {
+          animation: none;
+          transition: none;
+        }
+      }
       @media not all and (min-width: 768px) {
         /* Nextra's menu state sets the body scroll lock when the sidebar opens. */
         body:not([class~="max-md:_overflow-hidden"]) .nextra-sidebar-container {
@@ -57,9 +68,11 @@ const logo = (
           mask-size: 400%;
           mask-position: 0%;
         }
-        svg:hover {
-          mask-position: 100%;
-          transition: mask-position 1s ease, -webkit-mask-position 1s ease;
+        @media (prefers-reduced-motion: no-preference) {
+          svg:hover {
+            mask-position: 100%;
+            transition: mask-position 1s ease, -webkit-mask-position 1s ease;
+          }
         }
       `}</style>
     </svg>

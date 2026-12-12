@@ -276,13 +276,13 @@ export default function AppContainer({
         </div>
       )}
       <div aria-busy={isRefreshing}>
-        <Tabs value={activeTab}>
+        <Tabs className="follower-tabs" value={activeTab}>
         <TabsHeader
           aria-label="Follower list tabs"
           className={classNames(
             "rounded-none",
             "border-b",
-            "border-purple-800",
+            "follower-tabs-header",
             "bg-transparent",
             "p-0",
             "z-10" // nextra の mobile nav が z-11 なので
@@ -291,7 +291,7 @@ export default function AppContainer({
             className: classNames(
               "bg-transparent",
               "border-b-2",
-              "border-purple-800",
+              "follower-tab-indicator",
               "shadow-none",
               "rounded-none"
             ),
@@ -310,11 +310,7 @@ export default function AppContainer({
               tabIndex={activeTab === label ? 0 : -1}
               onKeyDown={(event) => onTabKeyDown(event, index)}
               onClick={() => setActiveTab(label)}
-              className={classNames(
-                activeTab === label ? "dark:text-white" : "text-gray-500",
-                "text-xs",
-                "sm:text-base"
-              )}
+              className="text-xs sm:text-base"
             >
               {label}
             </Tab>
@@ -343,10 +339,10 @@ export default function AppContainer({
                   "sm:mt-0" // header と body の間
                 )}
               >
-                <div className="w-56 mr-3">
+                <div className="follower-search w-56 mr-3">
                   <Input
                     label="Search..."
-                    labelProps={{ htmlFor: searchId }}
+                    labelProps={{ htmlFor: searchId, className: "follower-search-label" }}
                     icon={<SearchIcon />}
                     crossOrigin=""
                     id={searchId}

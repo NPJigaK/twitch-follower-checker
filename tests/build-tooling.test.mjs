@@ -211,14 +211,14 @@ test("the protected build keeps the aggregate cross-browser and device gate", ()
       env: { ...process.env, PLAYWRIGHT_TEST_PORT: "4211" },
     },
   ).replaceAll("\r\n", "\n");
-  assert.match(playwrightList, /Total: 196 tests in 5 files/);
+  assert.match(playwrightList, /Total: 214 tests in 6 files/);
   for (const [project] of expectedProjects) {
     const listedCount = playwrightList
       .split("\n")
       .filter((line) => line.includes(`[${project}]`)).length;
     assert.equal(
       listedCount,
-      project.endsWith("-desktop") ? 56 : 7,
+      project.endsWith("-desktop") ? 62 : 7,
       `${project} must retain its expected aggregate assignments`,
     );
   }

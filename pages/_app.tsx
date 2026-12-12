@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./accessibility.css";
 import type { AppProps } from "next/app";
 import type { ReactElement } from "react";
 import { useEffect } from "react";
