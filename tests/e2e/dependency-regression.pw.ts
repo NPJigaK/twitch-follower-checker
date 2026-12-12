@@ -1800,6 +1800,19 @@ test("an aborted unmounted refresh emits no stale terminal telemetry", async ({
     if (Array.isArray(dataLayer)) {
       dataLayer.push({ event: "synthetic-cancellation-marker" });
     }
+    // Observe cancellation without changing the request or resolving the
+    // held response. A route URL can change before React unmounts the grid.
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input, location.href);
+      if (url.origin === "https://api.twitch.tv" && url.pathname === "/helix/channels/followers") {
+        const signal = input instanceof Request ? input.signal : init?.signal;
+        signal?.addEventListener("abort", () => {
+          document.documentElement.dataset.followerRequestAborted = "true";
+        }, { once: true });
+      }
+      return originalFetch(input, init);
+    };
   });
   const hold = twitch.holdNextFollowerRequest();
   await page.getByRole("button", { name: "Refresh follower lists" }).click();
@@ -1818,6 +1831,9 @@ test("an aborted unmounted refresh emits no stale terminal telemetry", async ({
     });
     await docsLink.click();
     await expect(page).toHaveURL(/\/en\/?$/);
+    await expect(page.getByRole("heading", { name: /What is Twitch Follower Checker/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Refresh follower lists" })).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-follower-request-aborted", "true");
     await page.waitForLoadState("networkidle");
   } finally {
     hold.release();

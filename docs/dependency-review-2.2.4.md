@@ -15,7 +15,11 @@ The scope is the current Pages Router, Nextra 3, static export and the existing 
 
 ### Rejection challenges
 
-None for application inputs. There is no change to OAuth response acceptance, follower parsing, selection, storage or commit rules. The build now rejects a Next version below 15.5.29 via the existing policy verifier. This deliberately rules out older patch releases because their security coverage is insufficient. Both framework packages remain pinned together. Restore the last verified deployment if a new build fails, then review a patched pair before retrying. Do not override the gate.
+None for application inputs. There is no change to OAuth response acceptance, follower parsing, selection, storage or commit rules. The quality job runs `yarn verify:dependencies` separately from the build. Its existing verifier now rejects a Next version below 15.5.29 because older patches lack security fixes. Both framework packages remain pinned together. The last verified deployment stays available if a check fails. Review the pair before retrying.
+
+An independent review exercised `evaluateDependencyPolicy` in `scripts/verify-dependency-policy.mjs` with matching in-memory manifest, installed and lock versions. A 15.5.28 pair failed the floor, 15.5.29 and a hypothetical 15.5.30 pair passed, and combining 15.5.29 with eslint-config-next 15.5.28 failed the pairing rule.
+
+`next.config.mjs` and the generated route behavior are covered by the documentation, search, list and 404 journeys in `tests/e2e/dependency-regression.pw.ts`. The unmount case observes cancellation of the outstanding follower request before allowing the delayed response to finish. The URL alone can change before the old component unmounts. The sign-in and replay cases in `tests/e2e/authentication.pw.ts` exercise `instrumentation-client.ts` and the Pages Router's initial and restored URLs.
 
 ## Evidence and remaining work
 
