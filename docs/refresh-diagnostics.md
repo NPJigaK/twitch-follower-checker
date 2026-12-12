@@ -28,7 +28,7 @@ the provider response or an Error into the message.
 | --- | --- |
 | `event` | `follower_refresh_result` |
 | `diagnostic_schema` | `1` |
-| `app_version` | The repository application version, currently `2.2.5` |
+| `app_version` | The repository application version, currently `2.2.6` |
 | `outcome` | `success` or `failure` |
 | `code` | Existing refresh problem code, `none`, or `unknown` |
 | `stage` | `validate`, `users`, `followers`, `baseline_read`, `baseline_write`, `comparison`, `complete`, or `unknown` |
