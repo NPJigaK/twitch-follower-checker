@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import type { DocsThemeConfig } from "nextra-theme-docs";
 import { Navbar, useConfig } from "nextra-theme-docs";
+import MobileNavigationToggle from "@/components/MobileNavigationToggle";
 
 const localizedDocsRoutes = new Set([
   "/de",
@@ -13,39 +14,56 @@ const localizedDocsRoutes = new Set([
 ]);
 
 const ApplicationNavbar = ({ items }: ComponentProps<typeof Navbar>) => (
-  <Navbar
-    items={items.filter(
-      (item) => !("route" in item && localizedDocsRoutes.has(item.route)),
-    )}
-  />
+  <>
+    <Navbar
+      items={items.filter(
+        (item) => !("route" in item && localizedDocsRoutes.has(item.route)),
+      )}
+    />
+    <style jsx global>{`
+      .nextra-hamburger:not(.application-menu-toggle) {
+        display: none;
+      }
+      @media not all and (min-width: 768px) {
+        /* Nextra's menu state sets the body scroll lock when the sidebar opens. */
+        body:not([class~="max-md:_overflow-hidden"]) .nextra-sidebar-container {
+          display: none;
+        }
+      }
+    `}</style>
+  </>
 );
 
 const logo = (
-  <svg
-    height="20"
-    viewBox="0 0 361 70"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    xmlnsXlink="http://www.w3.org/1999/xlink"
-  >
-    <image href="/nav-icon.svg" />
-    <style jsx>{`
-      svg {
-        mask-image: linear-gradient(
-          60deg,
-          black 25%,
-          rgba(0, 0, 0, 0.2) 50%,
-          black 75%
-        );
-        mask-size: 400%;
-        mask-position: 0%;
-      }
-      svg:hover {
-        mask-position: 100%;
-        transition: mask-position 1s ease, -webkit-mask-position 1s ease;
-      }
-    `}</style>
-  </svg>
+  <>
+    <span className="_sr-only">Twitch Follower Checker home</span>
+    <svg
+      aria-hidden="true"
+      height="20"
+      viewBox="0 0 361 70"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      xmlnsXlink="http://www.w3.org/1999/xlink"
+    >
+      <image href="/nav-icon.svg" />
+      <style jsx>{`
+        svg {
+          mask-image: linear-gradient(
+            60deg,
+            black 25%,
+            rgba(0, 0, 0, 0.2) 50%,
+            black 75%
+          );
+          mask-size: 400%;
+          mask-position: 0%;
+        }
+        svg:hover {
+          mask-position: 100%;
+          transition: mask-position 1s ease, -webkit-mask-position 1s ease;
+        }
+      `}</style>
+    </svg>
+  </>
 );
 
 const config: DocsThemeConfig = {
@@ -55,15 +73,12 @@ const config: DocsThemeConfig = {
     dark: "17,17,17",
     light: "255,255,255",
   },
-  project: {
-    icon: null,
-    link: "https://github.com/NPJigaK/twitch-follower-checker",
-  },
   docsRepositoryBase:
     "https://github.com/NPJigaK/twitch-follower-checker/tree/main",
   logo,
   navbar: {
     component: ApplicationNavbar,
+    extraContent: MobileNavigationToggle,
   },
   head: function useHead() {
     const { title, frontMatter } = useConfig();

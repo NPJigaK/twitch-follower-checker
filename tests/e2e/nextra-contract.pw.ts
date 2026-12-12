@@ -263,7 +263,7 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
           navbar.locator(
             'a[href="https://github.com/NPJigaK/twitch-follower-checker"]',
           ),
-        ).toHaveCount(1);
+        ).toHaveCount(0);
         for (const hiddenLocale of locales.filter(
           (candidate) => candidate !== "en",
         )) {
@@ -617,6 +617,9 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
     await searchInput.press("Escape");
     await expect(searchInput).toHaveAttribute("aria-expanded", "false");
     await expect(results).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Menu", exact: true }),
+    ).toHaveAttribute("aria-expanded", "true");
     await guard.assertClean();
   });
 
