@@ -135,15 +135,13 @@ const RefreshListsButton: React.FC<RefreshListsButtonProps> = ({
   };
 
   return (
-    <div className="flex flex-wrap items-center">
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
       <Button
         className={classNames(
           "flex",
           "items-center",
           "gap-1",
-          "dark:text-white",
-          "mb-8",
-          "sm:mb-4"
+          "dark:text-white"
         )}
         size="sm"
         onClick={handleClick}
@@ -167,7 +165,7 @@ const RefreshListsButton: React.FC<RefreshListsButtonProps> = ({
       {timeRemaining > 0 && (
         <span
           id="refresh-cooldown-status"
-          className="ml-4 !text-sm sm:!text-base"
+          className="!text-sm sm:!text-base"
           aria-live="off"
         >
           {formatTime(timeRemaining)}
