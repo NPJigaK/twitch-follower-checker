@@ -19,6 +19,8 @@ None. The layout changes no acceptance criteria for follower data, credentials o
 
 ## Verification and limits
 
+The reduced tab width inside the new gutters exposed a font-dependent shift in the tab row. `AppContainer.tsx` and `FollowerLists.module.css` reserve each bold label's intrinsic size in the same grid cell as its visible text. The hidden sizing text does not change the accessible name. `contrast.pw.ts` checks lower-edge activation, row height and underline alignment at 320 and 340px and with enlarged labels. Font metrics are variable. See the [focus and contrast review](contrast-contract-review.md) for the underlying controls.
+
 Run `yarn install --immutable`, `yarn typecheck`, `yarn lint` and `yarn build`. For focused diagnosis run `yarn playwright test tests/e2e/follower-mobile.pw.ts tests/e2e/pagination.pw.ts`. The full release gate also runs `yarn test`, `yarn verify:artifact` and `yarn test:e2e` on the integrated change.
 
 All identities and responses in these journeys are synthetic. A 320×450 viewport models the reflow of a 640×900 window at 200% zoom. Reduced viewport dimensions model keyboard occlusion. Native browser zoom, keyboard behavior, device cutouts and screen readers still require the [Phase B checks](../BROWSER_SUPPORT.md#native-and-manual-phase-b-matrix).

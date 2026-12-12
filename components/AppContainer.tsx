@@ -336,7 +336,9 @@ export default function AppContainer({
               onClick={() => setActiveTab(label)}
               className="text-xs sm:text-base"
             >
-              {label}
+              <span className={styles.tabLabel} data-label={label}>
+                <span>{label}</span>
+              </span>
             </Tab>
           ))}
         </TabsHeader>

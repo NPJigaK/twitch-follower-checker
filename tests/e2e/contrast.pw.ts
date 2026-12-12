@@ -144,8 +144,15 @@ async function expectSearchFocus(search: Locator, label: Locator) {
 
 async function expectNarrowTabTargets(page: Page) {
   const tablist = page.getByRole("tablist", { name: "Follower list tabs" });
-  for (const width of [340, 320]) {
+  // Increase the label size in the last case to exercise wrapping with
+  // wider font metrics even where the default font fits in two lines.
+  for (const [width, largeText] of [[340, false], [320, false], [320, true]] as const) {
     await page.setViewportSize({ width, height: 700 });
+    if (largeText) {
+      await page.addStyleTag({
+        content: '.follower-tabs-header [role="tab"] { font-size: 14px; line-height: 20px; }',
+      });
+    }
     await tabFor(page, tabs[1]).click();
     const row = await tablist.evaluate((element) => {
       const box = element.getBoundingClientRect();

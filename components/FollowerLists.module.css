@@ -8,6 +8,25 @@
   padding-inline: 0;
 }
 
+/* Reserve the selected label's wrapped height even when another tab is
+   active. Font metrics and available width vary across platforms. */
+.tabLabel {
+  display: grid;
+  place-items: center;
+  overflow-wrap: anywhere;
+}
+
+.tabLabel > span,
+.tabLabel::before {
+  grid-area: 1 / 1;
+}
+
+.tabLabel::before {
+  content: attr(data-label);
+  font-weight: 700;
+  visibility: hidden;
+}
+
 /* The tab body clips overflow at both gutters. Keep the full focus frame
    inside those edges while retaining space above the floating label. */
 .lists :global(.follower-search) > div:focus-within::after {
