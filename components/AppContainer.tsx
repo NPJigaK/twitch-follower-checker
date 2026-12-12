@@ -23,6 +23,7 @@ import {
   followerColumns,
   formatToLocaleString,
   sizeFollowerColumns,
+  onFollowerGridKeyDown,
 } from "./FollowerColumns";
 import styles from "./FollowerLists.module.css";
 import SearchIcon from "@mui/icons-material/Search";
@@ -391,7 +392,10 @@ export default function AppContainer({
                   )}
                 </div>
               </div>
-              <div className="ag-theme-alpine follower-grid">
+              <div
+                className="ag-theme-alpine follower-grid"
+                onKeyDownCapture={onFollowerGridKeyDown}
+              >
                 <AgGridReact
                   ref={gridRef}
                   rowData={value}

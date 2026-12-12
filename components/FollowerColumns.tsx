@@ -1,10 +1,12 @@
-import { useId, useLayoutEffect, useState } from "react";
+import { useId, useLayoutEffect, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
+import SortIcon from "@mui/icons-material/Sort";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type {
   ColDef,
   GridSizeChangedEvent,
   ICellRendererParams,
+  IHeaderParams,
 } from "ag-grid-community";
 import type { Follower } from "@/lib/twitchApi";
 import styles from "./FollowerLists.module.css";
@@ -31,6 +33,24 @@ function ProfileLink({ login }: { login: string }) {
       {login}
     </Link>
   );
+}
+
+// The name can grow by many lines above the focused button. Scroll just
+// enough to show the ID, keeping the button in view even for very long IDs.
+function revealDetails(button: HTMLButtonElement, detailsId: string) {
+  if (!button.isConnected) return;
+  const bounds = button.getBoundingClientRect();
+  const details = document.getElementById(detailsId);
+  const viewport = window.visualViewport;
+  const top = Math.max(
+    viewport?.offsetTop ?? 0,
+    parseFloat(getComputedStyle(button).scrollMarginTop)
+  );
+  const bottom =
+    (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 12;
+  const end = details && !details.hidden ? details.getBoundingClientRect().bottom : bounds.bottom;
+  const offset = Math.min(bounds.top - top, Math.max(0, end - bottom));
+  if (offset) window.scrollBy({ top: offset, behavior: "instant" });
 }
 
 function FollowerCell({ data, eGridCell }: ICellRendererParams<Follower>) {
@@ -63,7 +83,10 @@ function FollowerCell({ data, eGridCell }: ICellRendererParams<Follower>) {
           aria-label={`Details for ${data.user_name}`}
           aria-expanded={expanded}
           aria-controls={`${id}-details`}
-          onClick={() => setExpanded(!expanded)}
+          onClick={({ currentTarget }) => {
+            setExpanded(!expanded);
+            requestAnimationFrame(() => revealDetails(currentTarget, id + "-details"));
+          }}
         >
           Details <ExpandMoreIcon aria-hidden="true" fontSize="small" />
         </button>
@@ -75,6 +98,71 @@ function FollowerCell({ data, eGridCell }: ICellRendererParams<Follower>) {
   );
 }
 
+const sortOptions = [
+  ["followed_at", "Oldest first", "Newest first"],
+  ["user_name", "Name A–Z", "Name Z–A"],
+  ["user_login", "Login A–Z", "Login Z–A"],
+  ["user_id", "ID ascending", "ID descending"],
+] as const;
+
+function FollowerHeader({ api, displayName }: IHeaderParams<Follower>) {
+  // Use the source columns' actual sort state, including a multi-column
+  // order carried over from a wider layout, until the user replaces it.
+  const sorted = api.getColumnState()
+    .filter(({ sort }) => sort)
+    .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0));
+  const current = sorted.map(({ colId, sort }) => colId + ":" + sort).join(",");
+  return (
+    <div className={styles.header}>
+      <span>{displayName}</span>
+      <label>
+        <SortIcon aria-hidden="true" fontSize="small" />
+        <select
+          aria-label="Sort followers"
+          defaultValue={current}
+          onChange={({ currentTarget }) => {
+            const [colId, order] = currentTarget.value.split(":");
+            api.applyColumnState({
+              state: colId ? [{ colId, sort: order === "asc" ? "asc" : "desc" }] : [],
+              defaultState: { sort: null, sortIndex: null },
+            });
+          }}
+        >
+          <option value="">Default order</option>
+          {sorted.length > 1 && (
+            <option value={current} disabled>
+              {sorted.map(({ colId, sort }) =>
+                api.getColumn(colId)?.getColDef().headerName + (sort === "asc" ? " ↑" : " ↓")
+              ).join(", ")}
+            </option>
+          )}
+          {sortOptions.map(([field, ascending, descending]) => (
+            <optgroup key={field} label={api.getColumn(field)?.getColDef().headerName}>
+              <option value={field + ":asc"}>{ascending}</option>
+              <option value={field + ":desc"}>{descending}</option>
+            </optgroup>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+// Keep AG Grid's own page and row navigation. When going back into a
+// composite cell, start at its last control instead of skipping both.
+export function onFollowerGridKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || !event.shiftKey) return;
+  const { target, currentTarget } = event;
+  if (!(target instanceof HTMLElement) ||
+      !target.matches('[role="gridcell"], [role="combobox"]')) return;
+  requestAnimationFrame(() => {
+    const active = document.activeElement;
+    if (active !== target && active?.matches('[role="gridcell"]') && currentTarget.contains(active)) {
+      active.querySelector("button")?.focus();
+    }
+  });
+}
+
 const compactColumn: ColDef<Follower> = {
   colId: "identity",
   headerName: "Follower",
@@ -83,6 +171,20 @@ const compactColumn: ColDef<Follower> = {
   sortable: false,
   resizable: false,
   suppressMovable: true,
+  headerComponent: FollowerHeader,
+  suppressHeaderKeyboardEvent: ({ event }) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return false;
+    const inSelect = target instanceof HTMLSelectElement;
+    if (event.key !== "Tab") return inSelect;
+    if (event.shiftKey !== inSelect) return false;
+    const header = target.closest<HTMLElement>('[role="columnheader"]');
+    const next = inSelect ? header : header?.querySelector("select");
+    if (!next) return false;
+    event.preventDefault();
+    next.focus();
+    return true;
+  },
   cellRenderer: FollowerCell,
   // Some browsers skip anchors in native Tab order. Move between the
   // cell, link and button explicitly, then let the grid handle row changes.

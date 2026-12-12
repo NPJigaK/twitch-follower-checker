@@ -17,7 +17,8 @@ async function openLists(page: Page, baseURL: string) {
     FOLLOWER,
     ...Array.from({ length: 15 }, (_, index) => ({
       ...FOLLOWER,
-      user_id: `viewer-${index}`,
+      user_id: `viewer-${14 - index}`,
+      followed_at: `2026-02-${index + 11}T12:05:02.000Z`,
       user_login: `viewer_${index}`,
       user_name: `Viewer ${index}`,
     })),
@@ -87,6 +88,8 @@ async function bounds(item: Locator) {
 
 async function expectLayout(page: Page, panel: Locator, inset = 16) {
   const { cell, displayName, link, date, details } = identity(panel);
+  const sorting = await bounds(panel.getByRole("combobox", { name: "Sort followers" }));
+  expect(sorting.height).toBeGreaterThanOrEqual(32);
   const grid = panel.getByRole("treegrid");
   await expect(cell).toBeVisible();
   const left = (await bounds(grid)).left;
@@ -103,6 +106,8 @@ async function expectLayout(page: Page, panel: Locator, inset = 16) {
   const profile = await bounds(link);
   const toggle = await bounds(details);
   const followDate = await bounds(date);
+  expect(sorting.left).toBeGreaterThanOrEqual(box.left);
+  expect(sorting.right).toBeLessThanOrEqual(box.right);
   expect(name.left).toBeGreaterThanOrEqual(box.left);
   expect(name.width).toBeGreaterThan(60);
   expect(profile.width).toBeGreaterThan(60);
@@ -141,6 +146,22 @@ async function expectExpanded(panel: Locator, id: string) {
   }
 }
 
+async function expectDisclosureInView(panel: Locator, id: string) {
+  const { cell, details } = identity(panel);
+  // Check actual edges. WebKit can round a fully visible element's
+  // IntersectionObserver ratio below one on high-DPI devices.
+  for (const item of [details, cell.getByText(id, { exact: true })]) {
+    await expect.poll(() => item.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const viewport = window.visualViewport!;
+      return rect.top >= Math.max(64, viewport.offsetTop) &&
+        rect.bottom <= viewport.offsetTop + viewport.height &&
+        rect.left >= viewport.offsetLeft &&
+        rect.right <= viewport.offsetLeft + viewport.width;
+    })).toBe(true);
+  }
+}
+
 test("narrow rows share safe gutters in portrait and landscape across themes", async ({
   page, baseURL, browserName,
 }) => {
@@ -169,6 +190,35 @@ test("keyboard reaches profiles and complete mixed-script identities on every li
 }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   const panel = await openLists(page, baseURL!);
+  for (const [width, height] of [[320, 450], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await panel.getByRole("textbox").focus();
+    const { details, link, cell } = identity(panel);
+    for (const target of [
+      panel.getByRole("columnheader"),
+      panel.getByRole("combobox", { name: "Sort followers" }),
+      cell, link, details,
+    ]) {
+      await page.keyboard.press("Tab");
+      await expect(target).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
+    await expectExpanded(panel, FOLLOWER.user_id);
+    await expectDisclosureInView(panel, FOLLOWER.user_id);
+    await expect(details).toBeFocused();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Tab");
+    await expect(panel.getByRole("gridcell", { name: "Viewer 0", exact: true })).toBeFocused();
+    for (const target of [details, link, cell]) {
+      await page.keyboard.press("Shift+Tab");
+      await expect(target).toBeFocused();
+    }
+    await panel.getByRole("combobox", { name: "Page Size" }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(panel.getByRole("button", { name: "Details for Viewer 13" })).toBeFocused();
+  }
+  await page.setViewportSize({ width: 320, height: 700 });
   for (const label of ["Follower List", "New followed List", "Unfollowed List"]) {
     await page.getByRole("tab", { name: label, exact: true }).click();
     await expect(panel).toHaveAccessibleName(label);
@@ -229,7 +279,41 @@ test("focused search survives reduced viewport height, reflow and desktop paging
   await expect(search).toHaveValue("02/10/2026");
   await expect(search).toBeInViewport({ ratio: 1 });
   await search.fill("");
+  const sort = panel.getByRole("combobox", { name: "Sort followers" });
+  const first = panel.locator('[row-index="0"] [role="gridcell"]');
+  await sort.press("ArrowDown");
+  await expect(sort).toHaveValue("followed_at:asc");
+  await expect(first).toHaveAccessibleName(NAME);
+  for (const [value, name] of [
+    ["followed_at:desc", "Viewer 14"], ["followed_at:asc", NAME],
+    ["user_name:asc", "Viewer 0"], ["user_name:desc", NAME],
+    ["user_login:desc", "Viewer 9"], ["user_login:asc", NAME],
+    ["user_id:desc", "Viewer 5"], ["user_id:asc", NAME],
+  ]) {
+    await sort.selectOption(value);
+    await expect(first).toHaveAccessibleName(name);
+  }
+  await sort.selectOption("user_name:asc");
+  await search.fill("東京");
+  await expect(panel.getByRole("gridcell")).toHaveCount(1);
+  await expect(cell).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const desktopName = panel.getByRole("columnheader", { name: "Display Name" });
+  await expect(desktopName).toHaveAttribute("aria-sort", "ascending");
+  await desktopName.click();
+  await expect(desktopName).toHaveAttribute("aria-sort", "descending");
+  await page.setViewportSize({ width: 320, height: 450 });
+  await expect(sort).toHaveValue("user_name:desc");
+  await expect(search).toHaveValue("東京");
+  await search.fill("");
+  await sort.selectOption("user_id:desc");
+  await expect(first).toHaveAccessibleName("Viewer 5");
+  await sort.selectOption("");
+  await expect(first).toHaveAccessibleName(NAME);
+  // Outgoing rows remain mounted briefly during AG Grid's sort animation.
+  await expect(panel.getByRole("gridcell")).toHaveCount(15);
   await panel.getByRole("button", { name: "Next Page" }).click();
+  await expect(panel.getByRole("gridcell")).toHaveCount(1);
   await expect(panel.getByText("Viewer 14", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(panel.getByRole("columnheader")).toHaveText([
@@ -237,7 +321,9 @@ test("focused search survives reduced viewport height, reflow and desktop paging
   ]);
   await expect(panel.getByText("Viewer 14", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(panel.getByRole("columnheader")).toHaveText(["Follower"]);
+  await expect(panel.getByRole("columnheader")).toHaveCount(1);
+  await expect(panel.getByRole("columnheader").getByText("Follower", { exact: true })).toBeVisible();
+  await expect(sort).toHaveValue("");
   await expect(panel.getByText("Viewer 14", { exact: true })).toBeVisible();
 });
 
@@ -246,13 +332,23 @@ test("touch opens details and the synthetic profile after rotation @touch", asyn
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const panel = await openLists(page, baseURL!);
+  const sort = panel.getByRole("combobox", { name: "Sort followers" });
+  await sort.tap();
+  await sort.selectOption("followed_at:desc");
+  await expect(panel.locator('[row-index="0"] [role="gridcell"]')).toHaveAccessibleName("Viewer 14");
+  await sort.selectOption("");
   const { details, link } = identity(panel);
+  await expect(details).toHaveCount(1);
   await details.tap();
   await expectExpanded(panel, FOLLOWER.user_id);
   await page.setViewportSize({ width: 844, height: 390 });
   await expectExpanded(panel, FOLLOWER.user_id);
   await details.tap();
   await expect(details).toHaveAttribute("aria-expanded", "false");
+  await details.tap();
+  await expectExpanded(panel, FOLLOWER.user_id);
+  await expectDisclosureInView(panel, FOLLOWER.user_id);
+  await details.tap();
   const opened = page.waitForEvent("popup");
   await link.tap();
   const profile = await opened;
