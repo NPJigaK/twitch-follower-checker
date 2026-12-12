@@ -18,7 +18,7 @@ The following third-party material is available under the Apache License, Versio
 - `@mui/material` 9.4.0 and `@mui/icons-material` 9.4.0 — <https://github.com/mui/material-ui/blob/master/LICENSE>
 - `ag-grid-community` 31.3.4 and `ag-grid-react` 31.3.4 — <https://github.com/ag-grid/ag-grid/blob/latest/LICENSE.txt>
 - `classnames` 2.5.1 — <https://github.com/JedWatson/classnames/blob/master/LICENSE>
-- `next` 15.5.25 and `eslint-config-next` 15.5.25 — <https://github.com/vercel/next.js/blob/canary/license.md>
+- `next` 15.5.29 and `eslint-config-next` 15.5.29 — <https://github.com/vercel/next.js/blob/canary/license.md>
 - `next-sitemap` 4.2.3 — <https://github.com/iamvishnusankar/next-sitemap/blob/master/LICENSE>
 - `nextra` 3.3.1 and `nextra-theme-docs` 3.3.1 — <https://github.com/shuding/nextra/blob/main/LICENSE>
 - `react` 18.3.1 and `react-dom` 18.3.1 — <https://github.com/facebook/react/blob/main/LICENSE>
