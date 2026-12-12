@@ -35,12 +35,28 @@ function MainContainer() {
       container = (
         <>
           {authentication.state.reason !== "missing_token" && (
-            <p
-              className="mt-8 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
-              role="alert"
-            >
-              {AUTHENTICATION_MESSAGES[authentication.state.reason]}
-            </p>
+            <div className="mx-auto mt-8 w-full max-w-sm rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-gray-900 dark:border-amber-700 dark:bg-gray-900 dark:text-amber-100">
+              <p role="alert">
+                {authentication.state.reason === "oauth_denied" && authentication.state.canResume
+                  ? "Twitch authentication was cancelled. Your previous account is still saved."
+                  : authentication.state.reason === "login_changed" && !authentication.state.canResume
+                    ? "Your saved Twitch login was removed. Authenticate with Twitch to continue."
+                    : AUTHENTICATION_MESSAGES[authentication.state.reason]}
+              </p>
+              {authentication.state.canResume && (
+                <Button
+                  key={authentication.state.selectionVersion}
+                  className="mt-3 w-full dark:border-white dark:text-white"
+                  size="sm"
+                  variant="outlined"
+                  onClick={authentication.resume}
+                >
+                  {authentication.state.reason === "oauth_denied"
+                    ? "Return to previous account"
+                    : "Use saved account"}
+                </Button>
+              )}
+            </div>
           )}
           <AuthenticateWithTwitch />
         </>
@@ -49,7 +65,7 @@ function MainContainer() {
     case "error":
       container = (
         <div
-          className="mt-8 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-100"
+          className="mx-auto mt-8 w-full max-w-sm rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-700 dark:bg-gray-900 dark:text-red-100"
           role="alert"
           aria-atomic="true"
         >

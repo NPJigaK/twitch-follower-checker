@@ -1,4 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  captureOAuthCallback,
+  loginFingerprint,
+  selectionKey,
+  takeOAuthResult,
+  type OAuthResult,
+} from "./oauthTransaction";
 import { accessTokenKey, clientId } from "./constants";
 import {
   TwitchRequestError,
@@ -9,7 +16,10 @@ export type TwitchAuthenticationReason =
   | "missing_token"
   | "invalid_token"
   | "missing_scope"
-  | "oauth_denied";
+  | "oauth_denied"
+  | "oauth_invalid"
+  | "login_changed"
+  | "choose_login";
 
 export type TwitchAuthenticationErrorCode =
   | "storage_unavailable"
@@ -32,6 +42,8 @@ export type TwitchAuthenticationState =
   | Readonly<{
       status: "unauthenticated";
       reason: TwitchAuthenticationReason;
+      canResume?: boolean;
+      selectionVersion?: number;
     }>
   | Readonly<{
       status: "error";
@@ -50,6 +62,12 @@ export const AUTHENTICATION_MESSAGES: Record<
     "This app needs permission to read your followers. Please authenticate with Twitch again.",
   oauth_denied:
     "Twitch authentication was cancelled. Try again when you are ready.",
+  oauth_invalid:
+    "We couldn't confirm this sign-in. Please start again from this page.",
+  login_changed:
+    "Your saved Twitch login changed. Please confirm which login to use.",
+  choose_login:
+    "You have a saved Twitch login. Continue with it or sign in again.",
   storage_unavailable:
     "Browser storage is unavailable. Enable site storage and try again.",
   network:
@@ -60,35 +78,6 @@ export const AUTHENTICATION_MESSAGES: Record<
     "Twitch temporarily rate-limited this check. Please retry after the cooldown.",
   invalid_response:
     "Twitch returned an unexpected authentication response. Please try again later.",
-};
-
-type ActiveAuthentication = {
-  generation: number;
-  controller: AbortController;
-};
-
-type TokenResolution =
-  | { ok: true; token: string }
-  | { ok: true; token: null; oauthDenied: boolean }
-  | { ok: false };
-
-const getStorage = (): Storage | null => {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-};
-
-const removeOAuthFragment = (): void => {
-  const cleanUrl = `${window.location.pathname}${window.location.search}`;
-  try {
-    window.history.replaceState(null, document.title, cleanUrl);
-  } catch {
-    // Assignment is only a fallback for browsers that reject replaceState.
-    // Neither path exposes the fragment or token in an error message.
-    window.location.hash = "";
-  }
 };
 
 const mapAuthenticationError = (
@@ -126,193 +115,248 @@ export type AuthenticationInvalidationReason =
   | "invalid_token"
   | "missing_scope";
 
+const hour = 60 * 60_000;
+
+const storageError = {
+  status: "error",
+  code: "storage_unavailable",
+  retryAt: null,
+} as const;
+
 export function useTwitchAuthentication() {
-  const [state, setState] = useState<TwitchAuthenticationState>({
+  const [state, setState] = useState<TwitchAuthenticationState & {
+    savedLogin?: string | null;
+  }>({
     status: "checking",
   });
   const [attempt, setAttempt] = useState(0);
   const [, setRetryTimerRevision] = useState(0);
-  const stateRef = useRef(state);
-  const generationRef = useRef(0);
-  const activeRef = useRef<ActiveAuthentication | null>(null);
-  // undefined means the OAuth fragment has not been inspected. A captured
-  // token remains in memory across Strict Mode's effect cleanup/replay.
-  const hashTokenRef = useRef<string | null | undefined>(undefined);
-  const oauthDeniedRef = useRef(false);
-
-  const publish = useCallback((nextState: TwitchAuthenticationState) => {
-    stateRef.current = nextState;
-    setState(nextState);
-  }, []);
+  // Retain a candidate across Strict Mode's effect replay and transient
+  // retries. Only a validated login may be written to persistent storage.
+  const resultRef = useRef<OAuthResult | null | undefined>(undefined);
+  const selectionRef = useRef<{ savedLogin: string | null; confirmed: boolean } | null>(null);
+  // Remount the resume button so a Space keyup cannot activate a replacement choice.
+  const selectionVersion = useRef(0);
+  const invalidateRef = useRef<(
+    token: string, reason: AuthenticationInvalidationReason
+  ) => void>(() => {});
 
   useEffect(() => {
-    const generation = ++generationRef.current;
     const controller = new AbortController();
-    const active = { generation, controller };
-    activeRef.current?.controller.abort();
-    activeRef.current = active;
-    publish({ status: "checking" });
+    const { signal } = controller;
+    let timer: number | undefined;
+    let nextCheck = Infinity;
+    let saved: string | null | undefined;
+    let checking = false;
+    let authenticatedUser: string | undefined;
 
-    const isCurrent = () =>
-      activeRef.current === active &&
-      generationRef.current === generation &&
-      !controller.signal.aborted;
+    const stop = () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      nextCheck = Infinity;
+    };
 
-    const resolveAccessToken = (): TokenResolution => {
-      // Consume the OAuth result before touching Web Storage. A browser policy
-      // may make localStorage throw, but that must not leave an access token in
-      // the visible URL/history for the lifetime of the error screen.
-      if (hashTokenRef.current === undefined) {
-        const hash = window.location.hash;
-        const params = new URLSearchParams(
-          hash.startsWith("#") ? hash.substring(1) : hash
-        );
-        const hashToken = params.get("access_token");
-        const containsOAuthResult =
-          hashToken !== null || params.has("error") || params.has("error_description");
+    const failStorage = () => {
+      stop();
+      setState({ ...storageError, savedLogin: saved });
+    };
 
-        hashTokenRef.current =
-          hashToken !== null && hashToken.trim().length > 0 ? hashToken : null;
-        oauthDeniedRef.current = params.has("error");
-        if (containsOAuthResult) {
-          removeOAuthFragment();
-        }
-      }
-
-      const storage = getStorage();
-      if (storage === null) {
-        return { ok: false };
-      }
-
-      if (oauthDeniedRef.current) {
-        return { ok: true, token: null, oauthDenied: true };
-      }
-
-      const hashToken = hashTokenRef.current;
+    const pause = (reason: TwitchAuthenticationReason, currentLogin = saved ?? null) => {
+      stop();
+      if (resultRef.current?.kind === "success") resultRef.current = null;
+      saved = currentLogin;
       try {
-        if (hashToken) {
-          storage.setItem(accessTokenKey, hashToken);
-          return { ok: true, token: hashToken };
-        }
-        return {
-          ok: true,
-          token: storage.getItem(accessTokenKey),
-          oauthDenied: false,
-        };
+        const canResume = Boolean(currentLogin);
+        if (canResume || reason === "login_changed") sessionStorage.setItem(selectionKey, "1");
+        setState({
+          status: "unauthenticated",
+          reason,
+          canResume,
+          savedLogin: currentLogin,
+          selectionVersion: ++selectionVersion.current,
+        });
       } catch {
-        return { ok: false };
+        failStorage();
       }
     };
 
-    const removeTokenIfUnchanged = (capturedToken: string): void => {
-      const storage = getStorage();
-      if (storage === null) {
+    // Keep watching the saved login while a choice or retry is on screen,
+    // including after the validation controller has been stopped.
+    const savedLoginIsCurrent = () => {
+      if (saved === undefined) return false;
+      try {
+        const currentLogin = localStorage.getItem(accessTokenKey);
+        if (currentLogin === saved) return true;
+        pause("login_changed", currentLogin);
+      } catch {
+        failStorage();
+      }
+      return false;
+    };
+
+    const stillCurrent = () => !signal.aborted && savedLoginIsCurrent();
+
+    const reject = (token: string, reason: AuthenticationInvalidationReason) => {
+      if (!stillCurrent()) return;
+      if (token === saved) {
+        try {
+          localStorage.removeItem(accessTokenKey);
+          saved = null;
+        } catch {
+          // End this session even when the browser refuses persistent cleanup.
+          stop();
+          resultRef.current = null;
+          setState({ status: "unauthenticated", reason });
+          return;
+        }
+      }
+      pause(reason);
+    };
+
+    invalidateRef.current = (token, reason) => {
+      if (authenticatedUser && token === saved) reject(token, reason);
+    };
+
+    const validate = async () => {
+      if (checking || !stillCurrent()) return;
+      checking = true;
+      window.clearTimeout(timer);
+      const result = resultRef.current;
+      const candidate = result?.kind === "success" ? result : null;
+      const token = candidate?.token ?? saved;
+
+      try {
+        if (result && result.kind !== "invalid") {
+          const { state, previousLogin } = result.transaction;
+          const fingerprint = await loginFingerprint(state, saved ?? null);
+          if (!stillCurrent()) return;
+          if (previousLogin !== fingerprint) {
+            pause("login_changed");
+            return;
+          }
+          if (result.kind === "denied") {
+            pause("oauth_denied");
+            return;
+          }
+        }
+        if (!token) {
+          pause("missing_token");
+          return;
+        }
+        const started = Date.now();
+        const validated = await validateAccessToken(token, clientId, { signal });
+        if (!stillCurrent()) return;
+        if (authenticatedUser && authenticatedUser !== validated.user_id) {
+          reject(token, "invalid_token");
+          return;
+        }
+
+        if (!authenticatedUser) {
+          try {
+            if (candidate) localStorage.setItem(accessTokenKey, token);
+            sessionStorage.removeItem(selectionKey);
+          } catch {
+            failStorage();
+            return;
+          }
+          saved = token;
+          resultRef.current = null;
+          selectionRef.current = null;
+          authenticatedUser = validated.user_id;
+          setState({
+            status: "authenticated",
+            credentials: {
+              accessToken: token,
+              userId: validated.user_id,
+              scopes: validated.scopes,
+            },
+          });
+        }
+
+        // A successful background check must not remount or refresh the grids.
+        nextCheck = started + Math.min(hour, validated.expires_in * 1000);
+        timer = window.setTimeout(validate, Math.max(0, nextCheck - Date.now()));
+      } catch (cause) {
+        if (!stillCurrent()) return;
+        if (cause instanceof TwitchRequestError) {
+          if (token && (cause.code === "auth_invalid" || cause.code === "permission_denied")) {
+            reject(token, cause.code === "auth_invalid" ? "invalid_token" : "missing_scope");
+            return;
+          }
+          setState({ ...mapAuthenticationError(cause), savedLogin: saved });
+        } else {
+          setState({ status: "error", code: "invalid_response", retryAt: null, savedLogin: saved });
+        }
+        stop();
+      } finally {
+        checking = false;
+      }
+    };
+
+    const checkOnReturn = () => {
+      if (!savedLoginIsCurrent() || signal.aborted) return;
+      try {
+        if (authenticatedUser && sessionStorage.getItem(selectionKey)) {
+          pause("choose_login");
+          return;
+        }
+      } catch {
+        failStorage();
         return;
       }
-      try {
-        if (storage.getItem(accessTokenKey) === capturedToken) {
-          storage.removeItem(accessTokenKey);
-        }
-      } catch {
-        // The in-memory authentication state still fails closed even when a
-        // browser policy prevents cleanup of the persistent token.
-      }
+      if (Date.now() >= nextCheck) void validate();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === accessTokenKey) savedLoginIsCurrent();
+    };
+    const onHashChange = () => {
+      // Pasting a callback on the home page can be a same-document navigation.
+      if (!captureOAuthCallback()) return;
+      stop();
+      resultRef.current = undefined;
+      selectionRef.current = null;
+      setAttempt((value) => value + 1);
     };
 
-    const run = async (): Promise<void> => {
-      let capturedToken: string | null = null;
-      try {
-        const tokenResult = resolveAccessToken();
-        if (!isCurrent()) {
-          return;
-        }
-        if (!tokenResult.ok) {
-          publish({
-            status: "error",
-            code: "storage_unavailable",
-            retryAt: null,
-          });
-          return;
-        }
-        if (tokenResult.token === null) {
-          publish({
-            status: "unauthenticated",
-            reason: tokenResult.oauthDenied ? "oauth_denied" : "missing_token",
-          });
-          return;
-        }
-
-        capturedToken = tokenResult.token;
-        const validated = await validateAccessToken(capturedToken, clientId, {
-          signal: controller.signal,
-        });
-        if (!isCurrent()) {
-          return;
-        }
-        publish({
-          status: "authenticated",
-          credentials: {
-            accessToken: capturedToken,
-            userId: validated.user_id,
-            scopes: validated.scopes,
-          },
-        });
-      } catch (cause) {
-        if (!isCurrent()) {
-          return;
-        }
-        if (cause instanceof TwitchRequestError) {
-          if (cause.code === "aborted") {
-            return;
-          }
-          if (cause.code === "auth_invalid") {
-            if (capturedToken) {
-              removeTokenIfUnchanged(capturedToken);
-            }
-            publish({ status: "unauthenticated", reason: "invalid_token" });
-            return;
-          }
-          if (cause.code === "permission_denied") {
-            if (capturedToken) {
-              removeTokenIfUnchanged(capturedToken);
-            }
-            publish({ status: "unauthenticated", reason: "missing_scope" });
-            return;
-          }
-          publish(mapAuthenticationError(cause));
-          return;
-        }
-        publish({
-          status: "error",
-          code: "invalid_response",
-          retryAt: null,
-        });
-      } finally {
-        if (activeRef.current === active) {
-          activeRef.current = null;
-        }
+    setState({ status: "checking" });
+    try {
+      if (resultRef.current === undefined) resultRef.current = takeOAuthResult();
+      const result = resultRef.current;
+      saved = localStorage.getItem(accessTokenKey);
+      const selection = selectionRef.current;
+      if (selection && selection.savedLogin !== saved) {
+        selectionRef.current = null;
+        pause("login_changed");
+      } else if (result?.kind === "invalid") {
+        pause("oauth_invalid");
+      } else if (!result && saved && !selection?.confirmed && sessionStorage.getItem(selectionKey)) {
+        pause("choose_login");
+      } else {
+        void validate();
       }
-    };
-
-    void run();
-
-    return () => {
-      if (activeRef.current === active) {
-        activeRef.current = null;
-      }
-      controller.abort();
-    };
-  }, [attempt, publish]);
-
-  useEffect(() => {
-    if (
-      state.status !== "error" ||
-      state.retryAt === null ||
-      state.retryAt <= Date.now()
-    ) {
-      return;
+    } catch {
+      failStorage();
     }
 
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("focus", checkOnReturn);
+    window.addEventListener("pageshow", checkOnReturn);
+    document.addEventListener("visibilitychange", checkOnReturn);
+    return () => {
+      stop();
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("focus", checkOnReturn);
+      window.removeEventListener("pageshow", checkOnReturn);
+      document.removeEventListener("visibilitychange", checkOnReturn);
+    };
+  }, [attempt]);
+
+  useEffect(() => {
+    if (state.status !== "error" || state.retryAt === null || state.retryAt <= Date.now()) {
+      return;
+    }
     const timer = window.setTimeout(
       () => setRetryTimerRevision((revision) => revision + 1),
       Math.min(state.retryAt - Date.now(), 2_147_483_647)
@@ -320,50 +364,33 @@ export function useTwitchAuthentication() {
     return () => window.clearTimeout(timer);
   }, [state]);
 
-  const retry = useCallback(() => {
-    if (activeRef.current !== null) {
-      return;
-    }
-    const current = stateRef.current;
-    if (
-      current.status === "error" &&
-      current.retryAt !== null &&
-      current.retryAt > Date.now()
-    ) {
-      return;
-    }
-    setAttempt((value) => value + 1);
-  }, []);
-
-  const invalidate = useCallback(
-    (reason: AuthenticationInvalidationReason) => {
-      generationRef.current += 1;
-      activeRef.current?.controller.abort();
-      activeRef.current = null;
-
-      const current = stateRef.current;
-      const capturedToken =
-        current.status === "authenticated"
-          ? current.credentials.accessToken
-          : null;
-      const storage = getStorage();
-      if (capturedToken !== null && storage !== null) {
-        try {
-          if (storage.getItem(accessTokenKey) === capturedToken) {
-            storage.removeItem(accessTokenKey);
-          }
-        } catch {
-          // State invalidation remains authoritative for this mounted app.
-        }
-      }
-      publish({ status: "unauthenticated", reason });
-    },
-    [publish]
-  );
-
   const canRetry =
     state.status === "error" &&
     (state.retryAt === null || state.retryAt <= Date.now());
 
-  return { state, retry, invalidate, canRetry };
+  const checkSelectedLogin = (confirmed: boolean) => {
+    // Bind the action to the login behind the rendered button. Storage may
+    // change before its event arrives or before the next effect starts.
+    selectionRef.current = { savedLogin: state.savedLogin ?? null, confirmed };
+    setAttempt((value) => value + 1);
+  };
+
+  const retry = () => {
+    if (!canRetry) return;
+    const selection = selectionRef.current;
+    checkSelectedLogin(selection?.confirmed === true && selection.savedLogin === state.savedLogin);
+  };
+
+  const resume = () => {
+    if (state.status !== "unauthenticated" || !state.canResume) return;
+    resultRef.current = null;
+    checkSelectedLogin(true);
+  };
+
+  const activeToken = state.status === "authenticated" ? state.credentials.accessToken : null;
+  const invalidate = useCallback((reason: AuthenticationInvalidationReason) => {
+    if (activeToken) invalidateRef.current(activeToken, reason);
+  }, [activeToken]);
+
+  return { state, retry, resume, invalidate, canRetry };
 }
