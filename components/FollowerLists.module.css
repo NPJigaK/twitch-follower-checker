@@ -8,6 +8,12 @@
   padding-inline: 0;
 }
 
+/* The tab body clips overflow at both gutters. Keep the full focus frame
+   inside those edges while retaining space above the floating label. */
+.lists :global(.follower-search) > div:focus-within::after {
+  inset-inline: 0;
+}
+
 .lists button {
   min-height: 36px;
 }

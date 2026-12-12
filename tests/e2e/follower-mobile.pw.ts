@@ -255,6 +255,18 @@ test("focused search survives reduced viewport height, reflow and desktop paging
   const search = panel.getByRole("textbox");
   const { cell } = identity(panel);
   await search.focus();
+  const frame = await search.evaluate((input) => {
+    const wrapper = input.parentElement!;
+    const ring = getComputedStyle(wrapper, "::after");
+    const box = wrapper.getBoundingClientRect();
+    const panel = input.closest('[role="tabpanel"]')!.getBoundingClientRect();
+    return {
+      left: box.left + parseFloat(ring.left) - panel.left,
+      right: panel.right - (box.right - parseFloat(ring.right)),
+    };
+  });
+  expect(frame.left).toBeGreaterThanOrEqual(0);
+  expect(frame.right).toBeGreaterThanOrEqual(0);
   // Simulate a keyboard that leaves the layout viewport unchanged.
   await page.evaluate(() => {
     const viewport = window.visualViewport!;
