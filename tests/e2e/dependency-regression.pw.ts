@@ -406,6 +406,7 @@ const installNetworkAudit = async (
   const localHttpErrors: string[] = [];
   const unexpectedExternalRequests: string[] = [];
   const mockedExternalNavigations: string[] = [];
+  const cancelledRedirectAssets = new Set<string>();
   const twitch = options.mockTwitch ? new TwitchMock() : null;
 
   page.on("pageerror", (error) => {
@@ -438,6 +439,19 @@ const installNetworkAudit = async (
       url.origin === LOCAL_ORIGIN &&
       !wasBenignStaticAssetCancellation
     ) {
+      // WebKit can cancel speculative chunks when /jp/ leaves this origin.
+      // Only the reviewed redirect fixture can defer these exact failures.
+      if (
+        options.mockedExternalNavigation &&
+        page.context().browser()?.browserType().name() === "webkit" &&
+        request.method() === "GET" &&
+        !request.isNavigationRequest() &&
+        url.pathname.startsWith("/_next/static/") &&
+        request.failure()?.errorText === "Load request cancelled"
+      ) {
+        cancelledRedirectAssets.add(url.href);
+        return;
+      }
       const headers = request.headers();
       const purpose = headers["sec-purpose"] ?? headers.purpose ?? "none";
       const reason = request.failure()?.errorText ?? "unknown";
@@ -516,6 +530,13 @@ const installNetworkAudit = async (
     mockedExternalNavigations,
     assertClean: async () => {
       await page.waitForLoadState("networkidle");
+      if (cancelledRedirectAssets.size) {
+        expect(mockedExternalNavigations).toContain(page.url());
+        for (const asset of Array.from(cancelledRedirectAssets)) {
+          const response = await page.request.get(asset, { maxRedirects: 0 });
+          expect(response.status(), new URL(asset).pathname).toBe(200);
+        }
+      }
       expect(pageErrors, "browser page errors").toEqual([]);
       expect(consoleErrors, "browser console errors").toEqual([]);
       expect(localFailures, "failed localhost resources").toEqual([]);
@@ -607,7 +628,7 @@ const expectSafeRefreshTelemetryEvent = (
   expect(event).toMatchObject({
     event: REFRESH_TELEMETRY_EVENT,
     diagnostic_schema: 1,
-    app_version: "2.2.4",
+    app_version: "2.2.5",
     ...expected,
   });
   const serialized = JSON.stringify(event);
