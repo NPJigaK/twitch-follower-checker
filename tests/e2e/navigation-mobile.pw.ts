@@ -33,6 +33,16 @@ async function expectTabStop(
   await expect(target).toBeInViewport();
 }
 
+async function keyboardIncludesLinks(page: Page) {
+  // WebKit includes links on some platforms and skips them on others.
+  // Measure the native preference independently of the app's tab order.
+  await page.setContent('<a href="#target">Link</a><button>Button</button>');
+  await page.keyboard.press("Tab");
+  const first = await page.locator(":focus").evaluate((node) => node.tagName);
+  expect(["A", "BUTTON"]).toContain(first);
+  return first === "A";
+}
+
 test.use({ viewport: portrait });
 
 for (const signedIn of [false, true]) {
@@ -42,6 +52,7 @@ for (const signedIn of [false, true]) {
     browserName,
   }) => {
     if (!baseURL) throw new Error("The keyboard tests require a local baseURL");
+    const tabsToLinks = browserName !== "webkit" || await keyboardIncludesLinks(page);
     const origin = new URL(baseURL).origin;
     const unexpectedRequests: string[] = [];
     await page.context().route("**/*", async (route) => {
@@ -100,8 +111,6 @@ for (const signedIn of [false, true]) {
     await expect(sidebar).toHaveCount(1);
     await expect(panel).toHaveCount(0);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    // Playwright WebKit's default keyboard preference skips links on Tab.
-    const tabsToLinks = browserName !== "webkit";
     if (tabsToLinks) await expectTabStop(page, "Tab", home);
     await expectTabStop(page, "Tab", toggle);
     await expectTabStop(page, "Tab", action);
