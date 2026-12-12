@@ -15,8 +15,7 @@
 }
 
 .twitch-sign-in:focus-visible,
-.follower-tabs-header [role="tab"]:focus-visible,
-.follower-search input:focus-visible {
+.follower-tabs-header [role="tab"]:focus-visible {
   outline: 2px solid var(--follower-focus);
   outline-offset: 2px;
 }
@@ -49,8 +48,20 @@
   border-color: var(--follower-tab-accent);
 }
 
+.follower-tabs-header .follower-tab-indicator {
+  pointer-events: none;
+}
+
 .follower-tabs-header [role="tab"] {
+  /* Stretch to the row's tallest label when one tab wraps. */
+  height: auto;
   color: var(--follower-tab-text);
+}
+
+@media not all and (min-width: 640px) {
+  .follower-tabs-header [role="tab"] {
+    min-height: 44px;
+  }
 }
 
 .follower-tabs-header [role="tab"]:hover {
@@ -65,6 +76,20 @@
 .follower-search input {
   color: var(--follower-search-value);
   transition-property: border-color, border-width;
+}
+
+.follower-search input:focus-visible {
+  outline: none;
+}
+
+/* Keep the frame above the floating label and clear of the grid below. */
+.follower-search > div:focus-within::after {
+  position: absolute;
+  inset: -10px -4px -3px;
+  border: 2px solid var(--follower-focus);
+  border-radius: 10px;
+  content: "";
+  pointer-events: none;
 }
 
 .follower-search input,

@@ -110,6 +110,68 @@ async function expectFocusOutline(control: Locator) {
   await expect(control).toHaveCSS("outline-style", "solid");
 }
 
+async function expectSearchFocus(search: Locator, label: Locator) {
+  await expect(search).toBeFocused();
+  await expect(search).toHaveCSS("outline-style", "none");
+  await label.evaluate((element) =>
+    Promise.allSettled(element.getAnimations().map((animation) => animation.finished))
+  );
+  const metrics = await search.evaluate((element) => {
+    const wrapper = element.parentElement!;
+    const ring = getComputedStyle(wrapper, "::after");
+    const box = wrapper.getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(wrapper.querySelector("label")!);
+    return {
+      focusVisible: element.matches(":focus-visible"),
+      border: [ring.borderTopWidth, ring.borderTopStyle],
+      pointerEvents: ring.pointerEvents,
+      labelTop: text.getBoundingClientRect().top,
+      inputTop: element.getBoundingClientRect().top,
+      frameTopInside: box.top + parseFloat(ring.top) + parseFloat(ring.borderTopWidth),
+      frameBottom: box.bottom - parseFloat(ring.bottom),
+      gridTop: element.closest("[role=tabpanel]")!.querySelector(".follower-grid")!
+        .getBoundingClientRect().top,
+    };
+  });
+  expect(metrics.focusVisible).toBe(true);
+  expect(metrics.border).toEqual(["2px", "solid"]);
+  expect(metrics.pointerEvents).toBe("none");
+  expect(metrics.labelTop).toBeLessThan(metrics.inputTop);
+  expect(metrics.frameTopInside).toBeLessThan(metrics.labelTop);
+  expect(metrics.frameBottom).toBeLessThanOrEqual(metrics.gridTop);
+}
+
+async function expectNarrowTabTargets(page: Page) {
+  const tablist = page.getByRole("tablist", { name: "Follower list tabs" });
+  for (const width of [340, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    await tabFor(page, tabs[1]).click();
+    const row = await tablist.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return {
+        bottom: box.bottom - parseFloat(getComputedStyle(element).borderBottomWidth),
+        height: box.height,
+      };
+    });
+    for (const name of [tabs[0], tabs[1], tabs[2]]) {
+      const tab = tabFor(page, name);
+      const box = (await tab.boundingBox())!;
+      expect(box.height, name + " at " + width + "px").toBeGreaterThanOrEqual(40);
+      expect(box.y + box.height, name + " at " + width + "px").toBeCloseTo(row.bottom, 0);
+      await page.mouse.click(box.x + box.width / 2, row.bottom - 2);
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      expect((await tablist.boundingBox())!.height).toBeCloseTo(row.height, 0);
+      const underline = tab.locator(".follower-tab-indicator");
+      await expect(underline).toHaveCSS("pointer-events", "none");
+      await expect.poll(async () => {
+        const indicator = await underline.boundingBox();
+        return indicator ? Math.abs(indicator.y + indicator.height - row.bottom) : Infinity;
+      }).toBeLessThanOrEqual(1);
+    }
+  }
+}
+
 async function expectNoAxeContrastViolations(page: Page) {
   const results = await page.evaluate(async () => {
     const engine = (window as typeof window & { axe: typeof axe }).axe;
@@ -184,7 +246,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
         await tab.focus();
         await page.keyboard.press("Tab");
-        await expectFocusOutline(search);
+        await expectSearchFocus(search, label);
         await expect(search).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
         await expectTextContrast(label, "Search label keyboard focus");
         await page.keyboard.press("Shift+Tab");
@@ -200,6 +262,10 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expectTextContrast(inactive, "Inactive tab with keyboard focus");
       });
     }
+
+    await test.step("Narrow tab targets reach the tab row bottom", async () => {
+      await expectNarrowTabTargets(page);
+    });
   });
 }
 
@@ -240,7 +306,8 @@ test("forced colors keep selection, focus and row boundaries visible", async ({ 
     expect(await first.evaluate((tab) => getComputedStyle(tab, "::after").content)).toBe("none");
 
     await page.keyboard.press("Tab");
-    await expectFocusOutline(panel.getByRole("textbox", { name: "Search " + tabs[1] }));
+    const search = panel.getByRole("textbox", { name: "Search " + tabs[1] });
+    await expectSearchFocus(search, panel.locator(".follower-search-label"));
     const row = panel.getByRole("row").nth(1);
     await expect(row).toHaveCSS("border-bottom-style", "solid");
     await expect(row).toHaveCSS("border-bottom-width", "1px");
