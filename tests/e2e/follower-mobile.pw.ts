@@ -190,7 +190,15 @@ test("keyboard reaches profiles and complete mixed-script identities on every li
 }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   const panel = await openLists(page, baseURL!);
-  for (const [width, height] of [[320, 450], [844, 390]]) {
+  const viewports = [[320, 450], [844, 390]];
+  // Collapsing a detail row can recreate the page-size selector as AG Grid
+  // recalculates row heights. Check reverse traversal before toggling rows.
+  for (const [width, height] of viewports) {
+    await page.setViewportSize({ width, height });
+    await panel.getByRole("combobox", { name: "Page Size" }).press("Shift+Tab");
+    await expect(panel.getByRole("button", { name: "Details for Viewer 13" })).toBeFocused();
+  }
+  for (const [width, height] of viewports) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await panel.getByRole("textbox").focus();
@@ -214,9 +222,6 @@ test("keyboard reaches profiles and complete mixed-script identities on every li
       await page.keyboard.press("Shift+Tab");
       await expect(target).toBeFocused();
     }
-    await panel.getByRole("combobox", { name: "Page Size" }).focus();
-    await page.keyboard.press("Shift+Tab");
-    await expect(panel.getByRole("button", { name: "Details for Viewer 13" })).toBeFocused();
   }
   await page.setViewportSize({ width: 320, height: 700 });
   for (const label of ["Follower List", "New followed List", "Unfollowed List"]) {
