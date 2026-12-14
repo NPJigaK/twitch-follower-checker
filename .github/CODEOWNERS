@@ -7,10 +7,9 @@
 /THIRD_PARTY_LICENSES/**                      @NPJigaK
 /pages/**/contribute.mdx                      @NPJigaK
 
-# Repository automation, dependencies, deployment, and ownership rules
-/.github/**                                   @NPJigaK
-/package.json                                 @NPJigaK
-/yarn.lock                                    @NPJigaK
+# Ownership, dependency policy, and deployment configuration
+/.github/CODEOWNERS                           @NPJigaK
+/.github/dependabot.yml                       @NPJigaK
 /dependency-policy.json                       @NPJigaK
 /next.config.mjs                              @NPJigaK
 /CNAME                                        @NPJigaK
