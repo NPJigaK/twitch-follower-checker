@@ -73,8 +73,8 @@ node --test tests/follower-snapshot.test.mjs tests/follower-refresh-workflow.tes
 
 For the wider checks, see [Contributing](CONTRIBUTING.md) and [Browser support and testing](BROWSER_SUPPORT.md). Draft pull requests are welcome.
 
-## License and contributions
+## License
 
-Twitch Follower Checker is source-available under the [PolyForm Perimeter License 1.0.1](LICENSE). Use of this software to provide a competing product or service is not permitted. See [third-party notices](THIRD_PARTY_NOTICES.md) for component licenses.
+Twitch Follower Checker is source-available under the [PolyForm Perimeter License 1.0.1](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for component licenses.
 
-General feedback is welcome without signing a CLA. Pull requests submitting code, documentation, tests or other material require acceptance of the [Contributor License Agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md). Please read the [contribution guide](CONTRIBUTING.md) before submitting.
+Contributions are welcome! Please read the [contribution guidelines](CONTRIBUTING.md) before submitting a pull request.
