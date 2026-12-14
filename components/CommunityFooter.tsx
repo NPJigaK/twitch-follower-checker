@@ -7,67 +7,67 @@ import styles from "./CommunityFooter.module.css";
 
 const messages = {
   en: {
-    join: "Become a contributor",
-    guide: "Contribution guide",
-    bug: "Report a bug",
-    idea: "Share an idea",
-    discussions: "Discussions",
+    join: "Help improve this tool",
+    guide: "How to help",
+    bug: "Report a problem",
+    idea: "Suggest an improvement",
+    discussions: "Questions and feedback",
     releases: "Releases",
   },
   de: {
-    join: "Mach mit im Projekt",
-    guide: "Leitfaden für Mitwirkende",
-    bug: "Fehler melden",
-    idea: "Idee vorschlagen",
-    discussions: "Diskussionen",
+    join: "Dieses Tool verbessern",
+    guide: "So kannst du helfen",
+    bug: "Problem melden",
+    idea: "Verbesserung vorschlagen",
+    discussions: "Fragen und Feedback",
     releases: "Versionen",
   },
   es: {
-    join: "Únete al proyecto",
-    guide: "Guía de contribución",
-    bug: "Informar de un error",
-    idea: "Compartir una idea",
-    discussions: "Debates",
+    join: "Ayuda a mejorar la herramienta",
+    guide: "Cómo ayudar",
+    bug: "Informar de un problema",
+    idea: "Sugerir una mejora",
+    discussions: "Preguntas y comentarios",
     releases: "Versiones",
   },
   fr: {
-    join: "Rejoindre le projet",
-    guide: "Guide de contribution",
-    bug: "Signaler un bug",
-    idea: "Proposer une idée",
-    discussions: "Discussions",
+    join: "Améliorer cet outil",
+    guide: "Comment aider",
+    bug: "Signaler un problème",
+    idea: "Proposer une amélioration",
+    discussions: "Questions et avis",
     releases: "Versions",
   },
   ja: {
-    join: "プロジェクトの参加者を募集中",
-    guide: "参加ガイド",
-    bug: "バグを報告",
-    idea: "アイデアを提案",
-    discussions: "ディスカッション",
+    join: "このツールをもっと良くする",
+    guide: "お手伝いできること",
+    bug: "不具合を報告",
+    idea: "改善のアイデアを送る",
+    discussions: "質問・ご意見",
     releases: "リリース",
   },
   ko: {
-    join: "프로젝트에 참여하기",
-    guide: "기여 가이드",
-    bug: "버그 신고",
-    idea: "아이디어 제안",
-    discussions: "토론",
+    join: "도구 개선에 참여하기",
+    guide: "도움을 주는 방법",
+    bug: "문제 신고",
+    idea: "개선 제안",
+    discussions: "질문과 의견",
     releases: "릴리스",
   },
   pt: {
-    join: "Participe do projeto",
-    guide: "Guia de contribuição",
-    bug: "Relatar um erro",
-    idea: "Sugerir uma ideia",
-    discussions: "Discussões",
+    join: "Ajude a melhorar a ferramenta",
+    guide: "Como ajudar",
+    bug: "Relatar um problema",
+    idea: "Sugerir uma melhoria",
+    discussions: "Perguntas e sugestões",
     releases: "Versões",
   },
   ru: {
-    join: "Присоединиться к проекту",
-    guide: "Руководство для участников",
-    bug: "Сообщить об ошибке",
-    idea: "Предложить идею",
-    discussions: "Обсуждения",
+    join: "Помочь улучшить сервис",
+    guide: "Как помочь",
+    bug: "Сообщить о проблеме",
+    idea: "Предложить улучшение",
+    discussions: "Вопросы и отзывы",
     releases: "Релизы",
   },
 } satisfies Record<keyof typeof supportedLocales, Record<string, string>>;
@@ -84,42 +84,23 @@ export default function CommunityFooter() {
 
   return (
     <div className={styles.community}>
-      <div className={styles.row}>
-        <div className={styles.invitation}>
-          <a className={styles.join} href={`${repositoryUrl}/issues/388`} {...external}>
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            >
-              <path d="M12 21 3.6 12.5A5.8 5.8 0 0 1 12 4.6a5.8 5.8 0 0 1 8.4 7.9Z" />
-            </svg>
-            {text.join}
-            <span aria-hidden="true">↗</span>
+      <ul className={styles.links}>
+        <li><a href={`${repositoryUrl}/issues/new`} {...external}>{text.bug}</a></li>
+        <li>
+          <a href={`${repositoryUrl}/discussions/categories/ideas`} {...external}>
+            {text.idea}
           </a>
-          <Link href={`/${locale}/contribute/`}>{text.guide}</Link>
-        </div>
-        <ul className={styles.links}>
-          <li>
-            <a href={repositoryUrl} {...external}>
-              <GitHubIcon width="16" height="16" aria-hidden="true" />
-              GitHub
-            </a>
-          </li>
-          <li><a href={`${repositoryUrl}/issues/new`} {...external}>{text.bug}</a></li>
-          <li>
-            <a href={`${repositoryUrl}/discussions/categories/ideas`} {...external}>
-              {text.idea}
-            </a>
-          </li>
-          <li><a href={`${repositoryUrl}/discussions`} {...external}>{text.discussions}</a></li>
-        </ul>
-      </div>
+        </li>
+        <li><a href={`${repositoryUrl}/discussions`} {...external}>{text.discussions}</a></li>
+        <li><Link href={`/${locale}/contribute/`}>{text.guide}</Link></li>
+        <li><a href={`${repositoryUrl}/issues/388`} {...external}>{text.join}</a></li>
+        <li>
+          <a href={repositoryUrl} {...external}>
+            <GitHubIcon width="16" height="16" aria-hidden="true" />
+            GitHub
+          </a>
+        </li>
+      </ul>
       <div className={`${styles.row} ${styles.credits}`}>
         <div lang="en">
           <a href="https://blog.devkey.jp/" {...external}>Powered by devkey</a>

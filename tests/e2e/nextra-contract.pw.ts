@@ -245,11 +245,11 @@ async function expectCommunityLinks(page: Page) {
 
   const footer = page.getByRole("contentinfo");
   const links = {
-    "Become a contributor": `${repository}/issues/388`,
+    "Help improve this tool": `${repository}/issues/388`,
     GitHub: repository,
-    "Report a bug": `${repository}/issues/new`,
-    "Share an idea": `${repository}/discussions/categories/ideas`,
-    Discussions: `${repository}/discussions`,
+    "Report a problem": `${repository}/issues/new`,
+    "Suggest an improvement": `${repository}/discussions/categories/ideas`,
+    "Questions and feedback": `${repository}/discussions`,
     [`Releases v${version}`]: `${repository}/releases`,
     "Powered by devkey": "https://blog.devkey.jp/",
   };
@@ -265,7 +265,7 @@ async function expectCommunityLinks(page: Page) {
       .toBeLessThanOrEqual(1);
   }
 
-  await footer.getByRole("link", { name: "Contribution guide" }).click();
+  await footer.getByRole("link", { name: "How to help" }).click();
   await expect(page).toHaveURL(`${LOCAL_ORIGIN}/en/contribute/`);
 }
 
@@ -539,7 +539,7 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "de-DE");
     await expect(page.locator("html")).not.toHaveAttribute("translate");
     await expect(page.locator('footer a[href="/de/contribute/"]')).toHaveText(
-      "Leitfaden für Mitwirkende",
+      "So kannst du helfen",
     );
     await openMobileMenu(page);
     await expect(
