@@ -52,6 +52,8 @@ The comparison can’t recover changes from before your first check or tell you 
 
 Keep account details, follower data, tokens and sign-in URLs out of public posts. [Report security issues privately](https://github.com/NPJigaK/twitch-follower-checker/security/advisories/new).
 
+Thanks to [our contributors](https://github.com/NPJigaK/twitch-follower-checker/graphs/contributors) and the streamers who report problems and test fixes. [Read the story behind the tool](https://blog.devkey.jp/en/posts/twitch-follower-checker-lessons-learned/).
+
 ## Run locally
 
 The app uses TypeScript, React, Next.js and AG Grid. It reads follower lists through the Twitch API. The guides use Nextra and MDX.
@@ -70,12 +72,6 @@ node --test tests/follower-snapshot.test.mjs tests/follower-refresh-workflow.tes
 ```
 
 For the wider checks, see [Contributing](CONTRIBUTING.md) and [Browser support and testing](BROWSER_SUPPORT.md). Draft pull requests are welcome.
-
-## Contributors and project history
-
-[NPJigaK](https://github.com/NPJigaK) maintains the project. Thanks to [the contributors](https://github.com/NPJigaK/twitch-follower-checker/graphs/contributors) and the streamers who report problems and check fixes.
-
-In November 2025, the [project retrospective (Japanese)](https://blog.devkey.jp/posts/twitch-follower-checker-lessons-learned/) reported over **100,000 cumulative active users** in Google Analytics 4. The same person may be counted more than once.
 
 ## License and contributions
 
