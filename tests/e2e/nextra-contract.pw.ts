@@ -566,6 +566,16 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
     await mobileMenu.getByRole("link", { name: "Deutsch", exact: true }).click();
     await page.waitForURL(`${LOCAL_ORIGIN}/de/`);
 
+    const origin = "https://twitch-follower-checker.devkey.jp";
+    await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
+      "href", origin + "/de/",
+    );
+    await expect(page.locator('head meta[property="og:url"]')).toHaveAttribute(
+      "content", origin + "/de/",
+    );
+    await expect(page.locator('head link[hreflang="ja"]')).toHaveAttribute(
+      "href", origin + "/ja/",
+    );
     await expect(page.locator("html")).toHaveAttribute("lang", "de-DE");
     await expect(page.locator("html")).not.toHaveAttribute("translate");
     await expect(page.locator('footer a[href="/de/contribute/"]')).toHaveText(

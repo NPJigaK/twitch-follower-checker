@@ -4,13 +4,23 @@ import {
   readdirSync,
   statSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { verifyNextraSearchIndexes } from "./normalize-nextra-search-index.mjs";
 
+const { supportedLocales } = createRequire(import.meta.url)("../lib/constants.ts");
 const outputDirectory = resolve(process.argv[2] ?? "out");
-const locales = ["de", "en", "es", "fr", "ja", "ko", "pt", "ru"];
+const locales = Object.keys(supportedLocales).sort();
 const siteOrigin = "https://twitch-follower-checker.devkey.jp";
 const failures = [];
+const publicPaths = new Set([
+  "/",
+  ...locales.flatMap((locale) => [
+    `/${locale}/`,
+    `/${locale}/contribute/`,
+    `/${locale}/how_to_use/`,
+  ]),
+]);
 
 function toPosixPath(filePath) {
   return filePath.split(sep).join("/");
@@ -61,6 +71,89 @@ function xmlLocations(xml) {
   );
 }
 
+function readHeadTags(head) {
+  const tags = { link: [], meta: [] };
+  const markup = head.replace(
+    /<!--[\s\S]*?-->|<(script|style|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
+    "",
+  );
+  const tagPattern = /<(link|meta)\s+((?:[^"'<>]|"[^"]*"|'[^']*')*)>/gi;
+  const attributePattern = /([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))/g;
+  for (const [, tag, attributes] of markup.matchAll(tagPattern)) {
+    tags[tag.toLowerCase()].push(Object.fromEntries(
+      [...attributes.matchAll(attributePattern)].map(
+        ([, name, doubleQuoted, singleQuoted, unquoted]) =>
+          [name.toLowerCase(), doubleQuoted ?? singleQuoted ?? unquoted],
+      ),
+    ));
+  }
+  return tags;
+}
+
+function isLocalImage(value, artifactFiles) {
+  try {
+    const url = new URL(value);
+    const imageFile = decodeURIComponent(url.pathname.slice(1));
+    return url.origin === siteOrigin &&
+      !url.username && !url.password &&
+      artifactFiles.has(imageFile) &&
+      statSync(join(outputDirectory, imageFile)).size > 0;
+  } catch {
+    return false;
+  }
+}
+
+function verifySeoMetadata(html, htmlFile, documentUrl, artifactFiles) {
+  const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head\s*>/i);
+  if (!head) {
+    failures.push(`Missing HTML head: ${htmlFile}`);
+    return;
+  }
+
+  const { link, meta } = readHeadTags(head[1]);
+  const [, locale, section] = documentUrl.pathname.split("/");
+  const expectedLocale = supportedLocales[locale || "en"].replace("-", "_");
+  const byProperty = (name) => meta.filter((tag) => tag.property === name);
+  const canonicalLinks = link.filter((tag) => tag.rel === "canonical");
+  const twitterUrls = meta.filter((tag) => tag.name === "twitter:url");
+  const exactChecks = [
+    ["canonical link", canonicalLinks.map((tag) => tag.href), documentUrl.href],
+    ["og:url property", byProperty("og:url").map((tag) => tag.content), documentUrl.href],
+    ["twitter:url name", twitterUrls.map((tag) => tag.content), documentUrl.href],
+    ["og:locale property", byProperty("og:locale").map((tag) => tag.content), expectedLocale],
+  ];
+  for (const [label, actual, expected] of exactChecks) {
+    if (actual.length !== 1 || actual[0] !== expected) {
+      failures.push(`${htmlFile}: expected one ${label} with value ${expected}`);
+    }
+  }
+
+  for (const property of ["og:image:alt", "og:title", "og:description"]) {
+    if (!byProperty(property).some((tag) => tag.content?.trim())) {
+      failures.push(`${htmlFile}: missing non-empty ${property} property`);
+    }
+  }
+  const images = byProperty("og:image");
+  if (images.length === 0 || images.some((tag) => !isLocalImage(tag.content, artifactFiles))) {
+    failures.push(`${htmlFile}: expected og:image properties to reference non-empty local files`);
+  }
+
+  const alternates = link.filter((tag) => tag.rel === "alternate");
+  const expectedLanguages = locale ? [...locales, "x-default"] : [];
+  if (alternates.length !== expectedLanguages.length) {
+    failures.push(
+      `${htmlFile}: expected ${expectedLanguages.length} alternate links, found ${alternates.length}`,
+    );
+  }
+  for (const language of expectedLanguages) {
+    const targetLocale = language === "x-default" ? "en" : language;
+    const expectedUrl = `${siteOrigin}/${targetLocale}/${section ? `${section}/` : ""}`;
+    if (!alternates.some((tag) => tag.hreflang === language && tag.href === expectedUrl)) {
+      failures.push(`${htmlFile}: expected ${language} alternate link to ${expectedUrl}`);
+    }
+  }
+}
+
 if (!existsSync(outputDirectory) || !statSync(outputDirectory).isDirectory()) {
   console.error(`Static export directory does not exist: ${outputDirectory}`);
   process.exit(1);
@@ -69,21 +162,15 @@ if (!existsSync(outputDirectory) || !statSync(outputDirectory).isDirectory()) {
 const expectedHtmlFiles = [
   "404.html",
   "404/index.html",
-  "index.html",
   "jp/index.html",
   "list/index.html",
-  ...locales.flatMap((locale) => [
-    `${locale}/index.html`,
-    `${locale}/contribute/index.html`,
-    `${locale}/how_to_use/index.html`,
-  ]),
+  ...[...publicPaths].map((path) => `${path.slice(1)}index.html`),
 ];
 
 const requiredFiles = [
   ...expectedHtmlFiles,
   "favicon.ico",
   "nav-icon.svg",
-  "og-image.jpg",
   "robots.txt",
   "sitemap-0.xml",
   "sitemap.xml",
@@ -146,7 +233,11 @@ if (!hasSsgManifest) failures.push("Next.js SSG manifest is missing");
 const localReferencePattern = /(?:src|href)=["']([^"']+)["']/g;
 for (const htmlFile of htmlFiles) {
   const html = readFileSync(join(outputDirectory, htmlFile), "utf8");
-  const documentUrl = new URL(htmlDocumentPath(htmlFile), siteOrigin);
+  const documentPath = htmlDocumentPath(htmlFile);
+  const documentUrl = new URL(documentPath, siteOrigin);
+  if (publicPaths.has(documentPath)) {
+    verifySeoMetadata(html, htmlFile, documentUrl, artifactFiles);
+  }
   for (const match of html.matchAll(localReferencePattern)) {
     const reference = match[1];
     let resolvedReference;
@@ -178,14 +269,6 @@ if (existsSync(sitemapIndexPath) && existsSync(sitemapPath)) {
 
   const sitemap = readFileSync(sitemapPath, "utf8");
   const locations = xmlLocations(sitemap);
-  const expectedPaths = new Set([
-    "/",
-    ...locales.flatMap((locale) => [
-      `/${locale}`,
-      `/${locale}/contribute`,
-      `/${locale}/how_to_use`,
-    ]),
-  ]);
   const actualPaths = new Set();
   for (const location of locations) {
     let parsedLocation;
@@ -204,20 +287,22 @@ if (existsSync(sitemapIndexPath) && existsSync(sitemapPath)) {
     ) {
       failures.push("Sitemap URL is not a canonical URL on the configured origin");
     }
-    const pathname = parsedLocation.pathname;
-    actualPaths.add(pathname === "/" ? pathname : pathname.replace(/\/$/, ""));
+    if (!location.endsWith("/")) {
+      failures.push(`Sitemap URL is missing a trailing slash: ${location}`);
+    }
+    actualPaths.add(parsedLocation.pathname);
   }
 
-  if (locations.length !== expectedPaths.size) {
-    failures.push(`Expected ${expectedPaths.size} sitemap URLs, found ${locations.length}`);
+  if (locations.length !== publicPaths.size) {
+    failures.push(`Expected ${publicPaths.size} sitemap URLs, found ${locations.length}`);
   }
-  for (const expectedPath of expectedPaths) {
+  for (const expectedPath of publicPaths) {
     if (!actualPaths.has(expectedPath)) failures.push(`Sitemap route missing: ${expectedPath}`);
   }
   for (const actualPath of actualPaths) {
-    if (!expectedPaths.has(actualPath)) failures.push(`Unexpected sitemap route: ${actualPath}`);
+    if (!publicPaths.has(actualPath)) failures.push(`Unexpected sitemap route: ${actualPath}`);
   }
-  if (actualPaths.has("/jp") || actualPaths.has("/list")) {
+  if (actualPaths.has("/jp/") || actualPaths.has("/list/")) {
     failures.push("Redirect-only routes must not be included in the sitemap");
   }
 }
@@ -248,5 +333,5 @@ if (failures.length > 0) {
 
 console.log(
   `Static artifact verified: ${htmlFiles.length} HTML, ${javascriptFiles.length} JavaScript, ` +
-    `${cssFiles.length} CSS, ${1 + locales.length * 3} sitemap URLs.`,
+    `${cssFiles.length} CSS, ${publicPaths.size} sitemap URLs.`,
 );

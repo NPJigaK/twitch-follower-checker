@@ -4,7 +4,10 @@ import type { DocsThemeConfig } from "nextra-theme-docs";
 import { Navbar, useConfig } from "nextra-theme-docs";
 import CommunityFooter from "@/components/CommunityFooter";
 import MobileNavigationToggle from "@/components/MobileNavigationToggle";
-import { repositoryUrl } from "@/lib/constants";
+import { useRouter } from "next/router";
+import { repositoryUrl, supportedLocales } from "@/lib/constants";
+
+const siteOrigin = "https://twitch-follower-checker.devkey.jp";
 
 const localizedDocsRoutes = new Set([
   "/de",
@@ -120,58 +123,66 @@ const config: DocsThemeConfig = {
   head: function useHead() {
     const { title, frontMatter } = useConfig();
 
-    // const { route } = useRouter();
-    // const metaTitle = (
-    //   route === "/" || !title
-    //     ? `${title}`
-    //     : `${title} - Twitch Follower Checker`
-    // ) as string;
+    // Only use the static page route. OAuth callbacks and search state live in asPath.
+    const { pathname } = useRouter();
+    const route = pathname.replace(/\/$/, "");
+    const [, language, section, ...rest] = route.split("/");
+    const localized =
+      Object.hasOwn(supportedLocales, language) &&
+      rest.length === 0 &&
+      (!section || section === "how_to_use" || section === "contribute");
+    const metaTitle = title || "Twitch Follower Checker";
+    if (pathname !== "/" && !localized) {
+      return (
+        <>
+          <title>{metaTitle}</title>
+          <meta name="robots" content="noindex, follow" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          <link rel="icon" href="/favicon.ico" />
+        </>
+      );
+    }
 
-    const socialCard = "https://twitch-follower-checker.devkey.jp/og-image.jpg";
-    const metaTitle =
-      title || "Twitch Follower Checker - Follows & Unfollows Tracking Free";
-    const description =
-      frontMatter.description ||
-      "The Twitch Follower Checker is a web application that easily allows you to track new followers and unfollows on your Twitch channel.";
+    const locale = localized ? (language as keyof typeof supportedLocales) : "en";
+    const canonical = siteOrigin + route + "/";
+    const alternateUrl = (lang: string) =>
+      siteOrigin + "/" + lang + "/" + (section ? section + "/" : "");
+    const socialCard = siteOrigin + "/og-image.jpg";
+    const imageAlt = "Twitch Follower Checker";
+    const description = frontMatter.description;
 
     return (
       <>
         <meta name="msapplication-TileColor" content="#fff" />
         <meta name="theme-color" content="#fff" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta
-          name="keywords"
-          content="Twitch, Follower Checker, unfollows, unfollows Checker, Twitch Follower Tracker, Unfollow Tracker, Twitch Analytics, アンフォロー, フォロー解除"
-        />
-
         <title>{metaTitle}</title>
-        <meta name="description" content={description} />
-
         <meta name="apple-mobile-web-app-title" content={metaTitle} />
-
         <meta name="robots" content="index, follow" />
-        <meta name="googlebot" content="index, follow" />
-
-        <meta name="og:title" content={metaTitle} />
-        <meta name="og:description" content={description} />
-        <meta
-          name="og:url"
-          content="https://twitch-follower-checker.devkey.jp/"
-        />
-        <meta name="og:image" content={socialCard} />
-        <meta name="og:type" content="website" />
-
+        <meta name="description" content={description} />
+        <link rel="canonical" href={canonical} />
+        <meta property="og:title" content={metaTitle} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={canonical} />
+        <meta property="og:type" content="website" />
+        <meta property="og:locale" content={supportedLocales[locale].replace("-", "_")} />
+        <meta property="og:image" content={socialCard} />
+        <meta property="og:image:alt" content={imageAlt} />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:creator" content="@KagiJPN" />
+        <meta name="twitter:title" content={metaTitle} />
+        <meta name="twitter:description" content={description} />
         <meta name="twitter:image" content={socialCard} />
-        <meta
-          name="twitter:site:domain"
-          content="twitch-follower-checker.devkey.jp"
-        />
-        <meta
-          name="twitter:url"
-          content="https://twitch-follower-checker.devkey.jp/"
-        />
+        <meta name="twitter:image:alt" content={imageAlt} />
+        <meta name="twitter:url" content={canonical} />
+        {localized && [...Object.keys(supportedLocales), "x-default"].map((lang) => (
+          <link
+            key={lang}
+            rel="alternate"
+            hrefLang={lang}
+            href={alternateUrl(lang === "x-default" ? "en" : lang)}
+          />
+        ))}
 
         <link rel="icon" href="/favicon.ico" type="image/vnd.microsoft.icon" />
         <link
