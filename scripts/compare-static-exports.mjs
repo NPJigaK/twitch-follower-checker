@@ -134,12 +134,10 @@ compareMaps(
 );
 
 const publicAssets = new Set(["favicon.ico", "nav-icon.svg", "og-image.jpg"]);
-const isPublicAsset = ({ relativePath }) =>
-  publicAssets.has(relativePath) || relativePath.startsWith("social/");
 compareMaps(
   "public asset",
-  digestMap(baselineFiles, isPublicAsset),
-  digestMap(candidateFiles, isPublicAsset),
+  digestMap(baselineFiles, ({ relativePath }) => publicAssets.has(relativePath)),
+  digestMap(candidateFiles, ({ relativePath }) => publicAssets.has(relativePath)),
 );
 
 if (!uiOnly) {

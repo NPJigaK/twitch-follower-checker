@@ -117,10 +117,13 @@ function verifySeoMetadata(html, htmlFile, documentUrl, artifactFiles) {
   const byProperty = (name) => meta.filter((tag) => tag.property === name);
   const canonicalLinks = link.filter((tag) => tag.rel === "canonical");
   const language = locale || "en";
-  const cardUrl = siteOrigin + "/social/" + language + ".png";
+  const cardUrl = siteOrigin + "/og-image.jpg";
   const twitter = (name) => meta.filter((tag) => tag.name === name).map((tag) => tag.content);
   const exactChecks = [
     ["og:image", byProperty("og:image").map((tag) => tag.content), cardUrl],
+    ["og:image:width", byProperty("og:image:width").map((tag) => tag.content), "1600"],
+    ["og:image:height", byProperty("og:image:height").map((tag) => tag.content), "1600"],
+    ["og:image:type", byProperty("og:image:type").map((tag) => tag.content), "image/jpeg"],
     ["og:image:alt", byProperty("og:image:alt").map((tag) => tag.content), socialCardAlt[language]],
     ["twitter:image", twitter("twitter:image"), cardUrl],
     ["twitter:image:alt", twitter("twitter:image:alt"), socialCardAlt[language]],
