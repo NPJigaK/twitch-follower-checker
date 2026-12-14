@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const portrait = { width: 390, height: 844 };
 const landscape = { width: 844, height: 390 };
+const repository = "https://github.com/NPJigaK/twitch-follower-checker";
 const broadcasterId = "channel-e2e";
 const twitchResponses = new Map<string, object>([
   [
@@ -93,6 +94,7 @@ for (const signedIn of [false, true]) {
       name: "Twitch Follower Checker home",
       exact: true,
     });
+    const github = navbar.getByRole("link", { name: "GitHub", exact: true });
     const toggle = navbar.getByRole("button", { name: "Menu", exact: true });
     const sidebar = page.locator(".nextra-sidebar-container");
     const panel = sidebar.and(page.getByRole("complementary"));
@@ -105,24 +107,31 @@ for (const signedIn of [false, true]) {
     await expect(action).toBeEnabled();
     await expect(home).toHaveAttribute("href", "/");
     await expect(home).toBeInViewport();
-    await expect(
-      navbar.locator('a[href="https://github.com/NPJigaK/twitch-follower-checker"]'),
-    ).toHaveCount(0);
+    await expect(github).toHaveAttribute("href", repository);
+    await expect(github).toBeInViewport();
+    await expect(github.locator("svg")).toBeVisible();
     await expect(sidebar).toHaveCount(1);
     await expect(panel).toHaveCount(0);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    if (tabsToLinks) await expectTabStop(page, "Tab", home);
+    if (tabsToLinks) {
+      await expectTabStop(page, "Tab", home);
+      await expectTabStop(page, "Tab", github);
+    }
     await expectTabStop(page, "Tab", toggle);
     await expectTabStop(page, "Tab", action);
     await expectTabStop(page, "Shift+Tab", toggle);
     if (tabsToLinks) {
+      await expectTabStop(page, "Shift+Tab", github);
       await expectTabStop(page, "Shift+Tab", home);
+      await expectTabStop(page, "Tab", github);
       await expectTabStop(page, "Tab", toggle);
     }
 
     await page.keyboard.press("Space");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(panel).toBeVisible();
+    await expect(panel.getByRole("link", { name: "GitHub", exact: true }))
+      .toHaveAttribute("href", repository);
     await expectTabStop(page, "Tab", search);
     await expectTabStop(page, "Shift+Tab", toggle);
     await expectTabStop(page, "Tab", search);
@@ -163,7 +172,9 @@ for (const signedIn of [false, true]) {
     if (tabsToLinks) await expectTabStop(page, "Tab", documentation);
     await expectTabStop(page, "Tab", languages);
     await expectTabStop(page, "Tab", desktopSearch);
+    if (tabsToLinks) await expectTabStop(page, "Tab", github);
     await expectTabStop(page, "Tab", action);
+    if (tabsToLinks) await expectTabStop(page, "Shift+Tab", github);
     await expectTabStop(page, "Shift+Tab", desktopSearch);
     await expectTabStop(page, "Shift+Tab", languages);
     if (tabsToLinks) {
@@ -176,10 +187,14 @@ for (const signedIn of [false, true]) {
     await page.setViewportSize(portrait);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(panel).toHaveCount(0);
+    if (tabsToLinks) await expectTabStop(page, "Tab", github);
     await expectTabStop(page, "Tab", toggle);
     await expectTabStop(page, "Tab", action);
     await expectTabStop(page, "Shift+Tab", toggle);
-    if (tabsToLinks) await expectTabStop(page, "Shift+Tab", home);
+    if (tabsToLinks) {
+      await expectTabStop(page, "Shift+Tab", github);
+      await expectTabStop(page, "Shift+Tab", home);
+    }
 
     for (const shortcut of ["Control+k", "Meta+k", "/"]) {
       await page.keyboard.press(shortcut);

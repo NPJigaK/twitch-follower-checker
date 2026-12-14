@@ -1,7 +1,10 @@
 import type { ComponentProps } from "react";
+import { GitHubIcon } from "nextra/icons";
 import type { DocsThemeConfig } from "nextra-theme-docs";
 import { Navbar, useConfig } from "nextra-theme-docs";
+import CommunityFooter from "@/components/CommunityFooter";
 import MobileNavigationToggle from "@/components/MobileNavigationToggle";
+import { repositoryUrl } from "@/lib/constants";
 
 const localizedDocsRoutes = new Set([
   "/de",
@@ -17,7 +20,10 @@ const ApplicationNavbar = ({ items }: ComponentProps<typeof Navbar>) => (
   <>
     <Navbar
       items={items.filter(
-        (item) => !("route" in item && localizedDocsRoutes.has(item.route)),
+        // Keep the GitHub text link in the mobile menu. The bar has an icon.
+        (item) =>
+          item.name !== "github" &&
+          !("route" in item && localizedDocsRoutes.has(item.route)),
       )}
     />
     <style jsx global>{`
@@ -26,6 +32,16 @@ const ApplicationNavbar = ({ items }: ComponentProps<typeof Navbar>) => (
       }
       .dark .nextra-nav-container kbd {
         color: #d1d5db;
+      }
+      .application-github {
+        display: grid;
+        place-items: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 0.5rem;
+      }
+      .application-github:hover {
+        background-color: rgb(128 128 128 / 12%);
       }
       @media (prefers-reduced-motion: reduce) {
         .nextra-nav-container *,
@@ -86,9 +102,17 @@ const config: DocsThemeConfig = {
     dark: "17,17,17",
     light: "255,255,255",
   },
-  docsRepositoryBase:
-    "https://github.com/NPJigaK/twitch-follower-checker/tree/main",
+  docsRepositoryBase: `${repositoryUrl}/tree/main`,
   logo,
+  project: {
+    link: repositoryUrl,
+    icon: (
+      <span className="application-github">
+        <GitHubIcon aria-hidden="true" />
+        <span className="_sr-only">GitHub</span>
+      </span>
+    ),
+  },
   navbar: {
     component: ApplicationNavbar,
     extraContent: MobileNavigationToggle,
@@ -173,24 +197,7 @@ const config: DocsThemeConfig = {
     toggleButton: true,
   },
   footer: {
-    content: (
-      <div className="flex w-full flex-col items-center sm:items-start">
-        <div>
-          <a
-            className="flex items-center gap-1 text-current"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="ToDo Send to the Self-Introduction page."
-            href=""
-          >
-            <span>Powered by devkey</span>
-          </a>
-        </div>
-        <p className="mt-6 text-xs">
-          © {new Date().getFullYear()} The devkey Project.
-        </p>
-      </div>
-    ),
+    content: CommunityFooter,
   },
   toc: {
     backToTop: true,

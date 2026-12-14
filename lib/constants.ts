@@ -1,4 +1,5 @@
 export const clientId = "h0pe6dkb6r51jzkk27ujasldoqgio9";
+export const repositoryUrl = "https://github.com/NPJigaK/twitch-follower-checker";
 export const redirectUri = "https://twitch-follower-checker.devkey.jp/";
 // export const redirectUri = "http://localhost:3000/";
 export const scope = "moderator:read:followers";
