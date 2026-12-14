@@ -111,7 +111,7 @@ const pageDefinitions: ReadonlyArray<{
   {
     key: "contribute",
     path: "contribute/",
-    tocCount: 1,
+    tocCount: 4,
     previous: "how_to_use",
     next: null,
   },
@@ -403,6 +403,18 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const guard = await installBrowserGuard(page);
 
+    const repository = "https://github.com/NPJigaK/twitch-follower-checker";
+    const destinations = {
+      "maintainer recruitment": "/issues/388",
+      "open first tasks":
+        "/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22",
+      "bug reporting": "/issues/new",
+      "feature suggestions": "/discussions/categories/ideas",
+      "general discussions": "/discussions",
+      "private security reporting": "/security/advisories/new",
+      "contribution guidelines": "/blob/main/CONTRIBUTING.md",
+    };
+
     for (const locale of locales) {
       for (const pageInfo of pageDefinitions) {
         const path = routeFor(locale, pageInfo.key);
@@ -433,6 +445,24 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
         expect(headingIds).toHaveLength(pageInfo.tocCount);
         for (const href of tocHrefs) {
           expect(headingIds).toContain(decodeFragment(href));
+        }
+
+        if (pageInfo.key === "contribute") {
+          await test.step(`${locale} contribution links`, async () => {
+            const article = page.locator("article main");
+
+            for (const [name, path] of Object.entries(destinations)) {
+              await expect(
+                article.locator(`a[href="${repository}${path}"]`),
+                name,
+              ).toBeVisible();
+            }
+
+            await expect(
+              article.locator(`:is(li, p) a[href="${routeFor(locale, "how_to_use")}"]`),
+              "language-matched guide to review",
+            ).toBeVisible();
+          });
         }
 
         if (pageInfo.key === "how_to_use") {
