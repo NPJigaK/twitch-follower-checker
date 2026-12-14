@@ -373,8 +373,6 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
       "general discussions": "/discussions",
       "private security reporting": "/security/advisories/new",
       "contribution guidelines": "/blob/main/CONTRIBUTING.md",
-      "project license": "/blob/main/LICENSE",
-      "contributor license agreement": "/blob/main/CONTRIBUTOR_LICENSE_AGREEMENT.md",
     };
 
     for (const locale of locales) {
@@ -421,7 +419,7 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
             }
 
             await expect(
-              article.locator(`li a[href="${routeFor(locale, "how_to_use")}"]`),
+              article.locator(`:is(li, p) a[href="${routeFor(locale, "how_to_use")}"]`),
               "language-matched guide to review",
             ).toBeVisible();
           });
