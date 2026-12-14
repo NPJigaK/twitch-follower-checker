@@ -140,6 +140,28 @@ test("bootstraps a missing baseline only after the complete follower request", a
   assert.equal(setup.writes.length, 1);
 });
 
+test("runFollowerRefreshWorkflow initializes baseline from non-empty followers on first visit without diff alerts", async () => {
+  const currentFollowers = [follower("200"), follower("100")];
+  const setup = dependencies({
+    getAllFollowers: async () => currentFollowers,
+    readBaseline: () => ({ ok: true, baseline: null }),
+  });
+
+  const result = await runFollowerRefreshWorkflow(
+    setup.value,
+    new AbortController().signal
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.value.followers, currentFollowers);
+  assert.deepEqual(result.value.newFollowers, []);
+  assert.deepEqual(result.value.unfollowedFollowers, []);
+  assert.equal(result.value.lastCheckedAt, "2026-01-02T00:00:00Z");
+  assert.equal(result.value.baselineInitialized, true);
+  assert.equal(setup.writes.length, 1);
+  assert.deepEqual(setup.writes[0].followers, currentFollowers);
+});
+
 test("a partial follower failure never reads or writes the baseline", async () => {
   let reads = 0;
   const setup = dependencies({
