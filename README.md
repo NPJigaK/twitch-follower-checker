@@ -48,7 +48,7 @@ The comparison can’t recover changes from before your first check or tell you 
 | Improve the design | [Suggest how to illustrate the first two visits](https://github.com/NPJigaK/twitch-follower-checker/issues/355). A written idea is welcome. |
 | Write code | [Start with a small test](https://github.com/NPJigaK/twitch-follower-checker/issues?q=is%3Aissue%20is%3Aopen%20label%3Atesting%20label%3A%22good%20first%20issue%22) using invented data. |
 
-[Introduce yourself](https://github.com/NPJigaK/twitch-follower-checker/discussions/387) · [Ask a question](https://github.com/NPJigaK/twitch-follower-checker/discussions/categories/q-a) · [Suggest an idea](https://github.com/NPJigaK/twitch-follower-checker/discussions/categories/ideas) · [Report a bug](https://github.com/NPJigaK/twitch-follower-checker/issues/new) · [Product roadmap](https://github.com/NPJigaK/twitch-follower-checker/issues/209) · [Release priorities](https://github.com/NPJigaK/twitch-follower-checker/issues/225)
+[Ask a question](https://github.com/NPJigaK/twitch-follower-checker/discussions/categories/q-a) · [Suggest an idea](https://github.com/NPJigaK/twitch-follower-checker/discussions/categories/ideas) · [Report a bug](https://github.com/NPJigaK/twitch-follower-checker/issues/new) · [Product roadmap](https://github.com/NPJigaK/twitch-follower-checker/issues/209) · [Release priorities](https://github.com/NPJigaK/twitch-follower-checker/issues/225)
 
 Keep account details, follower data, tokens and sign-in URLs out of public posts. [Report security issues privately](https://github.com/NPJigaK/twitch-follower-checker/security/advisories/new).
 
