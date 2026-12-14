@@ -1,3 +1,5 @@
+import { repositoryUrl } from "@/lib/constants";
+
 const hideDocs = {
   ja: {
     type: "page",
@@ -67,6 +69,12 @@ const _meta = {
   },
   ...hideDocs,
   ...oldDocsToRedirect,
+  github: {
+    type: "page",
+    title: "GitHub",
+    href: repositoryUrl,
+    newWindow: true,
+  },
   language: {
     title: "lang(doc)",
     type: "menu",

@@ -1,4 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { version } from "../../package.json";
+
+const repository = "https://github.com/NPJigaK/twitch-follower-checker";
 
 const rawTestPort = process.env.PLAYWRIGHT_TEST_PORT ?? "4173";
 const testPort = Number(rawTestPort);
@@ -230,6 +233,42 @@ const openMobileMenu = async (page: Page): Promise<Locator> => {
   return mobileMenu;
 };
 
+async function expectCommunityLinks(page: Page) {
+  await page.goto("/");
+  const header = page.locator(".nextra-nav-container");
+  const github = header.getByRole("link", { name: "GitHub", exact: true });
+  await expect(github).toHaveAttribute("href", repository);
+  await expect(github).toHaveAttribute("target", "_blank");
+  await expect(github).toHaveAttribute("rel", /\bnoreferrer\b/);
+  await expect(github).toBeInViewport({ ratio: 1 });
+  await expect(header.getByRole("button", { name: "Menu" })).toBeInViewport();
+
+  const footer = page.getByRole("contentinfo");
+  const links = {
+    "Become a contributor": `${repository}/issues/388`,
+    GitHub: repository,
+    "Report a bug": `${repository}/issues/new`,
+    "Share an idea": `${repository}/discussions/categories/ideas`,
+    Discussions: `${repository}/discussions`,
+    [`Releases v${version}`]: `${repository}/releases`,
+    "Powered by devkey": "https://blog.devkey.jp/",
+  };
+  for (const [name, href] of Object.entries(links)) {
+    const link = footer.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", href);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", /\bnoreferrer\b/);
+  }
+  await expect(footer.locator('a[href=""]')).toHaveCount(0);
+  for (const region of [header, footer]) {
+    expect(await region.evaluate((node) => node.scrollWidth - node.clientWidth))
+      .toBeLessThanOrEqual(1);
+  }
+
+  await footer.getByRole("link", { name: "Contribution guide" }).click();
+  await expect(page).toHaveURL(`${LOCAL_ORIGIN}/en/contribute/`);
+}
+
 test.describe("Nextra 3.3.1 documentation contracts", () => {
   test("desktop localized sidebars, breadcrumbs, and same-locale pagination stay complete", async ({
     page,
@@ -259,11 +298,12 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
         await expect(
           navbar.getByRole("button", { name: "lang(doc)", exact: true }),
         ).toHaveCount(1);
+        const github = navbar.getByRole("link", { name: "GitHub", exact: true });
+        await expect(github).toHaveAttribute("href", repository);
+        await expect(github).toBeInViewport();
         await expect(
-          navbar.locator(
-            'a[href="https://github.com/NPJigaK/twitch-follower-checker"]',
-          ),
-        ).toHaveCount(0);
+          page.locator(`footer a[href="/${locale}/contribute/"]`),
+        ).toBeVisible();
         for (const hiddenLocale of locales.filter(
           (candidate) => candidate !== "en",
         )) {
@@ -434,6 +474,10 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
       }
 
       const mobileMenu = await openMobileMenu(page);
+      const github = mobileMenu.getByRole("link", { name: "GitHub", exact: true });
+      await expect(github).toHaveAttribute("href", repository);
+      await expect(github).toHaveAttribute("target", "_blank");
+      await expect(github).toHaveAttribute("rel", /\bnoreferrer\b/);
 
       const currentFolder = mobileMenu.locator(
         `li:has(> button[data-href="/${locale}"])`,
@@ -467,6 +511,8 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
 
     await page.setViewportSize({ width: 320, height: 700 });
     await page.emulateMedia({ colorScheme: "dark" });
+    await expectCommunityLinks(page);
+    await page.waitForLoadState("networkidle");
     await expectStaticRoute(page, routeFor("en", "how_to_use"));
     await openMobileMenu(page);
     const narrowOverflow = await page.evaluate(() =>
@@ -492,6 +538,9 @@ test.describe("Nextra 3.3.1 documentation contracts", () => {
 
     await expect(page.locator("html")).toHaveAttribute("lang", "de-DE");
     await expect(page.locator("html")).not.toHaveAttribute("translate");
+    await expect(page.locator('footer a[href="/de/contribute/"]')).toHaveText(
+      "Leitfaden für Mitwirkende",
+    );
     await openMobileMenu(page);
     await expect(
       mobileMenu.locator('li:has(> button[data-href="/de"])'),
