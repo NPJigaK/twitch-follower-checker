@@ -9,6 +9,7 @@ import { extname, join, relative, resolve, sep } from "node:path";
 import { verifyNextraSearchIndexes } from "./normalize-nextra-search-index.mjs";
 
 const { supportedLocales } = createRequire(import.meta.url)("../lib/constants.ts");
+const { socialCardAlt } = createRequire(import.meta.url)("../lib/socialCards.ts");
 const outputDirectory = resolve(process.argv[2] ?? "out");
 const locales = Object.keys(supportedLocales).sort();
 const siteOrigin = "https://twitch-follower-checker.devkey.jp";
@@ -115,11 +116,20 @@ function verifySeoMetadata(html, htmlFile, documentUrl, artifactFiles) {
   const expectedLocale = supportedLocales[locale || "en"].replace("-", "_");
   const byProperty = (name) => meta.filter((tag) => tag.property === name);
   const canonicalLinks = link.filter((tag) => tag.rel === "canonical");
-  const twitterUrls = meta.filter((tag) => tag.name === "twitter:url");
+  const language = locale || "en";
+  const cardUrl = siteOrigin + "/og-image.jpg";
+  const twitter = (name) => meta.filter((tag) => tag.name === name).map((tag) => tag.content);
   const exactChecks = [
+    ["og:image", byProperty("og:image").map((tag) => tag.content), cardUrl],
+    ["og:image:width", byProperty("og:image:width").map((tag) => tag.content), "1600"],
+    ["og:image:height", byProperty("og:image:height").map((tag) => tag.content), "1600"],
+    ["og:image:type", byProperty("og:image:type").map((tag) => tag.content), "image/jpeg"],
+    ["og:image:alt", byProperty("og:image:alt").map((tag) => tag.content), socialCardAlt[language]],
+    ["twitter:image", twitter("twitter:image"), cardUrl],
+    ["twitter:image:alt", twitter("twitter:image:alt"), socialCardAlt[language]],
     ["canonical link", canonicalLinks.map((tag) => tag.href), documentUrl.href],
     ["og:url property", byProperty("og:url").map((tag) => tag.content), documentUrl.href],
-    ["twitter:url name", twitterUrls.map((tag) => tag.content), documentUrl.href],
+    ["twitter:url name", twitter("twitter:url"), documentUrl.href],
     ["og:locale property", byProperty("og:locale").map((tag) => tag.content), expectedLocale],
   ];
   for (const [label, actual, expected] of exactChecks) {

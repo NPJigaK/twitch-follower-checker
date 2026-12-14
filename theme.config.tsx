@@ -6,6 +6,7 @@ import CommunityFooter from "@/components/CommunityFooter";
 import MobileNavigationToggle from "@/components/MobileNavigationToggle";
 import { useRouter } from "next/router";
 import { repositoryUrl, supportedLocales } from "@/lib/constants";
+import { socialCardAlt } from "@/lib/socialCards";
 
 const siteOrigin = "https://twitch-follower-checker.devkey.jp";
 
@@ -148,7 +149,7 @@ const config: DocsThemeConfig = {
     const alternateUrl = (lang: string) =>
       siteOrigin + "/" + lang + "/" + (section ? section + "/" : "");
     const socialCard = siteOrigin + "/og-image.jpg";
-    const imageAlt = "Twitch Follower Checker";
+    const imageAlt = socialCardAlt[locale];
     const description = frontMatter.description;
 
     return (
@@ -167,6 +168,9 @@ const config: DocsThemeConfig = {
         <meta property="og:type" content="website" />
         <meta property="og:locale" content={supportedLocales[locale].replace("-", "_")} />
         <meta property="og:image" content={socialCard} />
+        <meta property="og:image:width" content="1600" />
+        <meta property="og:image:height" content="1600" />
+        <meta property="og:image:type" content="image/jpeg" />
         <meta property="og:image:alt" content={imageAlt} />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:creator" content="@KagiJPN" />
